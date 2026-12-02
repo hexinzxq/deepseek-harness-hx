@@ -1,0 +1,53 @@
+# phone_link
+
+手机（PWA）遥控这台 Mac 上的 DSH。计划见 [PLAN.md](PLAN.md)。
+
+## 现在有什么
+
+`gateway.mjs`：一个零依赖的反向代理。它替你拿住 `dsh web` 的启动 token，
+在终端打一个 6 位配对码；手机打开 `/pair` 输一次性码，拿到一个 90 天的
+签名 Cookie，之后整站（HTTP 与 WebSocket）都经它转发。
+
+为什么不让手机直接用 token URL：
+
+- 43 位 token 在手机上敲不动；
+- 主屏幕上的 PWA 和 Safari 的 Cookie 是两份存储，Safari 里登录过，装好的 App 里还要再登一次——配对页在哪个上下文打开都能种 Cookie。
+
+## 跑起来
+
+```sh
+# 1) 起上游，绑一个具体地址（dsh web 拒绝 0.0.0.0）
+cd <repo> && pnpm run start:web -- --no-open --port 3099 --host 192.168.31.160
+# 终端会打印带 token 的 URL，复制 token
+
+# 2) 起网关
+node phone_link/gateway.mjs \
+  --upstream http://127.0.0.1:3099 \
+  --token <token> \
+  --host 192.168.31.160 --port 3080
+```
+
+手机连同一个 Wi-Fi，浏览器打开 `http://192.168.31.160:3080/pair`，输终端里的 6 位码。
+配对成功后回到 `/`，Safari 分享菜单 → 添加到主屏幕；从主屏幕图标打开时再配对一次即可。
+
+也可以把 `upstream` 和 `token` 存进 `~/.dsh-phone-link.json`（`chmod 600`），
+只留 `--host`／`--port` 在命令行：
+
+```json
+{ "upstream": "http://127.0.0.1:3099", "token": "…" }
+```
+
+## 行为
+
+- 配对码 6 位、10 分钟有效、用过即失效；每次打开 `/pair` 若已过期会生成新码并打在终端。
+- Cookie `plink` 是 HMAC 签名的时间戳，`HttpOnly; SameSite=Lax; Max-Age=90d`，存 `~/.dsh-phone-link/secret`（首次运行生成，0600）。
+- 上游的登录 Cookie 只存在于网关进程内存里，不下发给手机。
+- 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
+- 上游断了返回 502，并写一行 `upstream … failed: …`。
+
+## 还没做
+
+- 配对码只在终端打印，没有二维码；`--code` 固定码方便调试但别长期用。
+- 设备列表、按设备吊销、危险动作的手机确认（D3）。
+- launchd 常驻（D4）。
+- HTTPS：iOS 上 http 加主屏幕能用，但 service worker / 推送需要 HTTPS（计划里给了 Tailscale 与 mkcert 两条路）。

@@ -1,0 +1,286 @@
+/**
+ * phone_link gateway: a small reverse proxy that lets one phone reach the local
+ * `dsh web` server through a short pairing code instead of the launch token.
+ *
+ * Why this exists: `dsh web` prints a 43-character token URL and signs a 30-day
+ * Cookie from it. Typing that on a phone is awkward, and an installed PWA has a
+ * separate Cookie jar from the browser that signed in. This gateway holds the
+ * token itself, prints a 6-digit code, and signs its own Cookie for whichever
+ * context completes pairing — Safari, or the home-screen app afterwards.
+ *
+ * Usage:
+ *   node phone_link/gateway.mjs --upstream http://127.0.0.1:3099 \
+ *     --token <launch token> --host 192.168.31.160 --port 3080
+ *
+ * Options may also live in ~/.dsh-phone-link.json ({"upstream","token"}, mode 600).
+ */
+
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer, request as httpRequest } from 'node:http'
+import { connect as netConnect } from 'node:net'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+
+const CONFIG_PATH = join(homedir(), '.dsh-phone-link.json')
+const SECRET_PATH = join(homedir(), '.dsh-phone-link', 'secret')
+const COOKIE = 'plink'
+const CODE_TTL_MS = 10 * 60 * 1000
+const COOKIE_MAX_AGE_S = 90 * 24 * 60 * 60
+
+/** Read the environment the gateway needs, from flags first, then the config file. */
+function readSettings() {
+  const { values } = parseArgs({
+    options: {
+      upstream: { type: 'string', default: 'http://127.0.0.1:3099' },
+      token: { type: 'string' },
+      host: { type: 'string' },
+      port: { type: 'string', default: '3080' },
+      config: { type: 'string', default: CONFIG_PATH },
+    },
+  })
+  let file = {}
+  if (existsSync(values.config)) {
+    try {
+      file = JSON.parse(readFileSync(values.config, 'utf8'))
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error
+      throw new Error(`${values.config} is not JSON: ${error.message}`)
+    }
+  }
+  const upstream = new URL(file.upstream ?? values.upstream)
+  const token = values.token ?? file.token
+  if (typeof token !== 'string' || token.length < 16) {
+    throw new Error('no launch token: pass --token or set "token" in ' + values.config)
+  }
+  if (values.host === undefined) {
+    throw new Error('no --host: bind one concrete address (dsh web refuses wildcard binds for this reason)')
+  }
+  const port = Number(values.port)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`--port must be 1-65535, got ${values.port}`)
+  }
+  return { upstream, token, host: values.host, port }
+}
+
+/** Load the Cookie-signing secret, creating it on first run. */
+function readSecret() {
+  if (!existsSync(SECRET_PATH)) {
+    mkdirSync(join(homedir(), '.dsh-phone-link'), { recursive: true })
+    writeFileSync(SECRET_PATH, randomBytes(32).toString('base64url'), { mode: 0o600 })
+  }
+  return readFileSync(SECRET_PATH, 'utf8').trim()
+}
+
+/** Sign a Cookie value so a phone cannot forge one by guessing. */
+function sign(secret, value) {
+  return createHmac('sha256', secret).update(value).digest('base64url')
+}
+
+/** Build a Cookie payload naming when it was issued, plus its signature. */
+function issueCookie(secret) {
+  const issued = Date.now().toString(36)
+  return `${issued}.${sign(secret, issued)}`
+}
+
+/** Accept a Cookie payload only when its signature matches and it is ours. */
+function verifyCookie(secret, raw) {
+  const [issued, mac] = raw.split('.')
+  if (issued === undefined || mac === undefined) return false
+  const expected = Buffer.from(sign(secret, issued))
+  const actual = Buffer.from(mac)
+  if (expected.length !== actual.length) return false
+  if (!timingSafeEqual(expected, actual)) return false
+  const age = Date.now() - parseInt(issued, 36)
+  return Number.isFinite(age) && age >= 0 && age <= COOKIE_MAX_AGE_S * 1000
+}
+
+/** Parse one `Cookie` header into a lookup. */
+function cookies(header) {
+  const found = {}
+  for (const part of (header ?? '').split(';')) {
+    const at = part.indexOf('=')
+    if (at === -1) continue
+    found[part.slice(0, at).trim()] = part.slice(at + 1).trim()
+  }
+  return found
+}
+
+/** The pairing page: one field, one button, no JavaScript framework. */
+function pairPage(message = '') {
+  const note = message === '' ? '' : `<p class="note">${message}</p>`
+  return `<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配对这个手机</title>
+<style>
+  :root { color-scheme: light dark; --ink: #16181d; --bg: #f7f7f5; --line: #d8d8d2; --accent: #1f6feb; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #e8e8e4; --bg: #16181d; --line: #33363d; } }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 -apple-system, "PingFang SC", sans-serif; padding: 24px; }
+  form { width: min(100%, 22rem); display: grid; gap: 12px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  p { margin: 0; opacity: .8; font-size: .9rem; }
+  input { font-size: 1.5rem; letter-spacing: .4em; text-align: center; padding: .6rem; border: 1px solid var(--line);
+          border-radius: 12px; background: transparent; color: inherit; }
+  button { font-size: 1rem; padding: .8rem; border: 0; border-radius: 12px; background: var(--accent); color: #fff; }
+  .note { color: #b42318; opacity: 1; }
+  code { font-size: 1.1rem; }
+</style>
+<form method="post" action="/pair">
+  <h1>配对这个手机</h1>
+  <p>在这台 Mac 的终端里看 6 位配对码，10 分钟内有效。</p>
+  ${note}
+  <input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required>
+  <button type="submit">配对</button>
+</form>
+`
+}
+
+/** Proxy one HTTP exchange to the upstream, adding the stored sign-in Cookie. */
+function proxyHttp(settings, upstreamCookie, req, res) {
+  const target = `${settings.upstream.protocol}//${settings.upstream.host}`
+  const headers = { ...req.headers, cookie: mergeCookies(req.headers.cookie, upstreamCookie) }
+  delete headers.host
+  const upstreamReq = httpRequest(
+    { host: settings.upstream.hostname, port: settings.upstream.port, path: req.url, method: req.method, headers },
+    (upstreamRes) => {
+      const out = { ...upstreamRes.headers }
+      delete out['set-cookie']
+      res.writeHead(upstreamRes.statusCode ?? 502, out)
+      upstreamRes.pipe(res)
+    },
+  )
+  upstreamReq.on('error', (error) => {
+    res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' })
+    res.end(`upstream ${target} failed: ${error.message}\n`)
+  })
+  req.pipe(upstreamReq)
+}
+
+/** Keep the phone's own Cookie and attach the upstream sign-in Cookie beside it. */
+function mergeCookies(clientCookie, upstreamCookie) {
+  return [clientCookie, upstreamCookie].filter((part) => part !== undefined && part !== '').join('; ')
+}
+
+/** Reach the upstream once as a browser would, to obtain its sign-in Cookie. */
+async function signInUpstream(settings) {
+  const url = new URL('/', settings.upstream)
+  url.searchParams.set('token', settings.token)
+  const response = await fetch(url, { redirect: 'manual' })
+  const setCookie = response.headers.getSetCookie?.() ?? []
+  const pairs = setCookie.map((line) => line.split(';')[0]).filter((pair) => pair !== '')
+  if (pairs.length === 0) {
+    throw new Error(`upstream did not sign in (HTTP ${response.status}); is the token current?`)
+  }
+  return pairs.join('; ')
+}
+
+/** Pipe a WebSocket upgrade to the upstream without rewriting the handshake. */
+function proxyUpgrade(settings, upstreamCookie, req, socket, head) {
+  const headers = {
+    ...req.headers,
+    host: settings.upstream.host,
+    cookie: mergeCookies(req.headers.cookie, upstreamCookie),
+  }
+  const upstream = netConnect(Number(settings.upstream.port), settings.upstream.hostname, () => {
+    const lines = [`GET ${req.url} HTTP/1.1`]
+    for (const [name, value] of Object.entries(headers)) lines.push(`${name}: ${value}`)
+    upstream.write(lines.join('\r\n') + '\r\n\r\n')
+    if (head.length > 0) upstream.write(head)
+    socket.pipe(upstream).pipe(socket)
+  })
+  upstream.on('error', () => socket.destroy())
+  socket.on('error', () => upstream.destroy())
+}
+
+/** Serve `/pair` and proxy everything else behind a valid Cookie. */
+export function startGateway(settings, secret, log = console.error) {
+  const state = { code: null, expires: 0, upstreamCookie: null }
+  const newCode = () => {
+    state.code = String(randomInt(100000, 1000000))
+    state.expires = Date.now() + CODE_TTL_MS
+    log(`pairing code ${state.code} (valid 10 minutes)`)
+  }
+  const server = createServer((req, res) => {
+    const path = new URL(req.url ?? '/', 'http://phone').pathname
+    if (path === '/pair') {
+      if (req.method === 'POST') return handlePair(req, res)
+      if (state.code === null || Date.now() >= state.expires) newCode()
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(pairPage())
+    }
+    if (state.upstreamCookie === null) {
+      res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
+      return res.end('gateway is not signed in to the upstream yet\n')
+    }
+    if (!verifyCookie(secret, cookies(req.headers.cookie)[COOKIE] ?? '')) {
+      res.writeHead(303, { location: '/pair' })
+      return res.end()
+    }
+    proxyHttp(settings, state.upstreamCookie, req, res)
+  })
+
+  /** Read the posted code, then sign a Cookie for this browser context. */
+  function handlePair(req, res) {
+    const chunks = []
+    req.on('data', (chunk) => chunks.push(chunk))
+    req.on('end', () => {
+      const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
+      const given = (form.get('code') ?? '').trim()
+      const valid = state.code !== null && Date.now() < state.expires && given === state.code
+      if (!valid) {
+        res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(pairPage('配对码不对，或者已经过期了。刷新看新码。'))
+      }
+      state.code = null
+      res.writeHead(303, {
+        'set-cookie': `${COOKIE}=${issueCookie(secret)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE_S}`,
+        location: '/',
+      })
+      res.end()
+    })
+  }
+
+  server.on('upgrade', (req, socket, head) => {
+    if (state.upstreamCookie === null || !verifyCookie(secret, cookies(req.headers.cookie)[COOKIE] ?? '')) {
+      socket.destroy()
+      return
+    }
+    proxyUpgrade(settings, state.upstreamCookie, req, socket, head)
+  })
+
+  return {
+    state,
+    newCode,
+    listen: () => new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(settings.port, settings.host, () => resolve(server.address()))
+    }),
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  }
+}
+
+/** A plain integer in [min, max). */
+function randomInt(min, max) {
+  return min + Math.floor((randomBytes(4).readUInt32BE(0) / 2 ** 32) * (max - min))
+}
+
+/** Run the gateway until interrupted. */
+async function main() {
+  const settings = readSettings()
+  const secret = readSecret()
+  const gateway = startGateway(settings, secret)
+  gateway.state.upstreamCookie = await signInUpstream(settings)
+  const address = await gateway.listen()
+  const where = typeof address === 'object' && address !== null ? address.port : settings.port
+  console.error(`phone_link gateway on http://${settings.host}:${where}/  → ${settings.upstream.href}`)
+  gateway.newCode()
+  process.on('SIGINT', () => { void gateway.close().then(() => process.exit(0)) })
+}
+
+void main().catch((error) => {
+  console.error(`phone_link: ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(1)
+})
