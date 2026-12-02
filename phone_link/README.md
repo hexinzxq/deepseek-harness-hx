@@ -45,6 +45,15 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 测试
+
+```sh
+node --test phone_link/gateway.test.mjs
+```
+
+6 条：未配对请求 303 到 `/pair`；配对页不显示码；错码 400；正确码 303 且签名 Cookie 可验签；
+码用一次即废；配对后页面 200；配对后 WebSocket 升级成功、未配对的被断开。
+
 ## 还没做
 
 - 配对码只在终端打印，没有二维码；`--code` 固定码方便调试但别长期用。

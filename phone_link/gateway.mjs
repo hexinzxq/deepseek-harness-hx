@@ -20,7 +20,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, request as httpRequest } from 'node:http'
 import { connect as netConnect } from 'node:net'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const CONFIG_PATH = join(homedir(), '.dsh-phone-link.json')
@@ -197,7 +198,7 @@ function proxyUpgrade(settings, upstreamCookie, req, socket, head) {
 
 /** Serve `/pair` and proxy everything else behind a valid Cookie. */
 export function startGateway(settings, secret, log = console.error) {
-  const state = { code: null, expires: 0, upstreamCookie: null }
+  const state = { code: null, expires: 0, upstreamCookie: null, address: null }
   const newCode = () => {
     state.code = String(randomInt(100000, 1000000))
     state.expires = Date.now() + CODE_TTL_MS
@@ -253,12 +254,19 @@ export function startGateway(settings, secret, log = console.error) {
 
   return {
     state,
+    server,
     newCode,
     listen: () => new Promise((resolve, reject) => {
       server.once('error', reject)
-      server.listen(settings.port, settings.host, () => resolve(server.address()))
+      server.listen(settings.port, settings.host, () => {
+        state.address = server.address()
+        resolve(state.address)
+      })
     }),
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: () => new Promise((resolve) => {
+      server.closeAllConnections()
+      server.close(() => resolve())
+    }),
   }
 }
 
@@ -280,7 +288,11 @@ async function main() {
   process.on('SIGINT', () => { void gateway.close().then(() => process.exit(0)) })
 }
 
-void main().catch((error) => {
-  console.error(`phone_link: ${error instanceof Error ? error.message : String(error)}`)
-  process.exit(1)
-})
+export { main, pairPage, proxyHttp, sign, issueCookie, verifyCookie }
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main().catch((error) => {
+    console.error(`phone_link: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  })
+}

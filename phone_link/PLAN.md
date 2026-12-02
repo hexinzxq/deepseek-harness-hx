@@ -36,14 +36,19 @@
   - **Tailscale Serve**：手机装 Tailscale，Mac 上 `tailscale serve` 反代出 HTTPS。跨网络也能用，证书由 Tailscale 签发。
   - **mkcert 自签**：局域网内 HTTPS，手机装一次根证书。只能在同一个 Wi-Fi 用。
 - 本机目前：没有 tailscale，没有 mkcert，有 Chrome 与 Safari。
+- 上游 web 已自带 `manifest.webmanifest` + 图标 + `apple-mobile-web-app-*` meta，所以"加主屏幕"不用新写壳。
 
 ## 里程碑
 
 - [x] **D1 环境**：Node 24.23.0（`/opt/homebrew/opt/node@24`）+ pnpm 11.28.5（corepack）；
       `pnpm install`、`pnpm run typecheck`（186s，5 gates）、`pnpm run build`（32s，10 gates）全绿；
       `dsh web` 绑 `192.168.31.160:3099` 起得来，带 token 303 / 不带 401。
-- [ ] **D2 最小连接**：`phone_link` 上加 PWA 壳（manifest + 图标 + 移动端布局），手机扫码/输 token 进入，
-      列会话、发一句话、看到流式回复。验收：手机上发"列一下我的会话"，桌面端能看到同一条。
+- [x] **D2a 最小连接**：`phone_link/gateway.mjs`——零依赖反代，终端打 6 位一次性配对码，
+      手机 `POST /pair` 换 90 天签名 Cookie；HTTP 与 WebSocket 全经它转发，上游登录 Cookie 不下发。
+      `node --test phone_link/gateway.test.mjs` 6 条全过（未配对 303→/pair、错码 400、码不可重放、
+      配对后页面 200、WS 升级成功、未配对 WS 断开）。验收：本机 curl 真跑过一遍。
+- [ ] **D2b 手机实机**：手机同网 Wi-Fi 打开 `http://<ip>:3080/pair` 配对 → 添加到主屏幕 → 发一句话。
+      需要机主报一下手机是 iPhone 还是 Android。
 - [ ] **D3 安全**：配对码（一次性、限时）→ 换长期 cookie；设备白名单；危险动作（写文件、执行命令、发消息）
       在手机上点确认；所有命令落 `~/.dsh/phone-link/audit.jsonl`。
 - [ ] **D4 常驻**：launchd 开机自启 + 断线重连 + 端口/地址固定；Mac 已常开，无需睡眠策略。
