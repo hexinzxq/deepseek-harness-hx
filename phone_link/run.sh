@@ -21,6 +21,13 @@ web_log="${state}/web.log"
 
 export PATH="/opt/homebrew/opt/node@24/bin:/opt/homebrew/opt/tailscale/bin:/opt/homebrew/bin:${PATH}"
 
+# A restarted agent must not inherit a server still holding the port.
+for port in "$web_port" "$gw_port"; do
+  pids="$(lsof -ti "tcp:${port}" 2>/dev/null || true)"
+  [ -n "$pids" ] && kill $pids 2>/dev/null
+done
+sleep 1
+
 echo "starting dsh web on 127.0.0.1:${web_port}"
 (cd "$repo" && pnpm run start:web -- --no-open --port "$web_port" --host 127.0.0.1 >"$web_log" 2>&1 &)
 
@@ -40,6 +47,6 @@ printf '{"upstream":"http://127.0.0.1:%s/","token":"%s"}\n' "$web_port" "$token"
 echo "token written to ${state}/config.json"
 
 echo "starting gateway on 127.0.0.1:${gw_port}"
-node "$here/gateway.mjs" --host 127.0.0.1 --port "$gw_port"
+node "$here/gateway.mjs" --config "${state}/config.json" --host 127.0.0.1 --port "$gw_port"
 
 # Not reached: gateway.mjs runs in the foreground; Ctrl-C stops both.

@@ -47,6 +47,20 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 开机常驻
+
+```sh
+phone_link/install-agent.sh             # 装 LaunchAgent 并立刻启动
+phone_link/install-agent.sh --status    # 看是否在跑、/pair 是否应答
+phone_link/install-agent.sh --uninstall # 卸掉
+```
+
+跑的是 `run.sh`：先清掉 3099/3080 上的旧进程，起 `dsh web`（loopback），抓 token 写
+`~/.dsh-phone-link/config.json`（077），再前台起网关。LaunchAgent 是
+`~/Library/LaunchAgents/local.phone-link.plist`，`RunAtLoad` + `KeepAlive`，
+日志 `~/.dsh-phone-link/agent.log`（脚本输出）与 `agent.err`（网关 stderr，配对码在这里）。
+崩溃后 launchd 15 秒节流内会重拉；重拉时 token 会重新抓一次。
+
 ## 测试
 
 ```sh

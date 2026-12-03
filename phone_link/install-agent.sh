@@ -1,0 +1,73 @@
+#!/bin/bash
+# Install (or remove) a LaunchAgent that runs phone_link/run.sh at login.
+#
+# Usage:
+#   phone_link/install-agent.sh            install and start
+#   phone_link/install-agent.sh --status   show whether it is loaded and what it serves
+#   phone_link/install-agent.sh --uninstall
+#
+# The agent keeps two things alive: `dsh web` on 127.0.0.1:3099 and the gateway on
+# 127.0.0.1:3080. Both stay on loopback; reach them from outside through the tunnel.
+
+set -euo pipefail
+
+label="local.phone-link"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(dirname "$here")"
+state="${HOME}/.dsh-phone-link"
+plist="${HOME}/Library/LaunchAgents/${label}.plist"
+uid="$(id -u)"
+
+node_bin="/opt/homebrew/opt/node@24/bin"
+tail_bin="/opt/homebrew/opt/tailscale/bin"
+
+load_agent() {
+  mkdir -p "${HOME}/Library/LaunchAgents" "$state"
+  cat >"$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>${label}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>${here}/run.sh</string>
+  </array>
+  <key>WorkingDirectory</key><string>${repo}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>${node_bin}:${tail_bin}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>${state}/agent.log</string>
+  <key>StandardErrorPath</key><string>${state}/agent.err</string>
+</dict>
+</plist>
+PLIST
+  launchctl bootout "gui/${uid}/${label}" 2>/dev/null || true
+  launchctl bootstrap "gui/${uid}" "$plist"
+  echo "loaded ${label}; logs in ${state}/agent.log"
+}
+
+case "${1:-install}" in
+  --uninstall)
+    launchctl bootout "gui/${uid}/${label}" 2>/dev/null || true
+    rm -f "$plist"
+    echo "removed ${label}"
+    ;;
+  --status)
+    launchctl print "gui/${uid}/${label}" 2>/dev/null | sed -n '1,12p' || echo "not loaded"
+    echo "---"
+    curl -s -o /dev/null -w "gateway /pair -> %{http_code}\n" http://127.0.0.1:3080/pair || echo "gateway not answering"
+    ;;
+  install)
+    load_agent
+    ;;
+  *)
+    echo "usage: $0 [--status|--uninstall]" >&2
+    exit 2
+    ;;
+esac
