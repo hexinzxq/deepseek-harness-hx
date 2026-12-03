@@ -163,3 +163,16 @@ test('a paired WebSocket upgrades, an unpaired one is dropped', async () => {
   })
   assert.equal(refused, true)
 })
+
+test('repeated wrong codes lock the address and retire the code', async () => {
+  const address = gateway.state.address
+  const base = `http://127.0.0.1:${address.port}`
+  let status = 400
+  for (let attempt = 0; attempt < 10 && status !== 429; attempt += 1) {
+    const res = await fetch(`${base}/pair`, { method: 'POST', body: 'code=000000', redirect: 'manual' })
+    status = res.status
+    assert.ok(status === 400 || status === 429, `unexpected ${status}`)
+  }
+  assert.equal(status, 429, 'the address locks after repeated failures')
+  assert.equal(gateway.state.code, null, 'the outstanding code is retired')
+})

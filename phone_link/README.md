@@ -40,6 +40,8 @@ node phone_link/gateway.mjs \
 ## 行为
 
 - 配对码 6 位、10 分钟有效、用过即失效；每次打开 `/pair` 若已过期会生成新码并打在终端。
+- 同一个来源地址连错 5 次 → 锁定 60 秒（429），并顺手把当前配对码作废（否则暴力试到 5 万次也能撞上）；
+  每次尝试都写一行 `pair failed from <ip> (n/5)` / `pair ok from <ip>`。
 - Cookie `plink` 是 HMAC 签名的时间戳，`HttpOnly; SameSite=Lax; Max-Age=90d`，存 `~/.dsh-phone-link/secret`（首次运行生成，0600）。
 - 上游的登录 Cookie 只存在于网关进程内存里，不下发给手机。
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
@@ -51,8 +53,9 @@ node phone_link/gateway.mjs \
 node --test phone_link/gateway.test.mjs
 ```
 
-6 条：未配对请求 303 到 `/pair`；配对页不显示码；错码 400；正确码 303 且签名 Cookie 可验签；
-码用一次即废；配对后页面 200；配对后 WebSocket 升级成功、未配对的被断开。
+7 条：未配对请求 303 到 `/pair`；配对页不显示码；错码 400；正确码 303 且签名 Cookie 可验签；
+码用一次即废；配对后页面 200；配对后 WebSocket 升级成功、未配对的被断开；
+连错 5 次后 429 且当前码作废。
 
 ## 还没做
 

@@ -35,7 +35,8 @@
 - 要真 PWA（离线 + 推送 + 系统级剪贴板），两条路，二选一，等机主确认：
   - **Tailscale Serve**：手机装 Tailscale，Mac 上 `tailscale serve` 反代出 HTTPS。跨网络也能用，证书由 Tailscale 签发。
   - **mkcert 自签**：局域网内 HTTPS，手机装一次根证书。只能在同一个 Wi-Fi 用。
-- 本机目前：没有 tailscale，没有 mkcert，有 Chrome 与 Safari。
+- 本机：已装 Homebrew `tailscale` 1.104.7，以 userspace 模式跑（`~/.dsh-phone-link/tailscaled.sock`），
+  等机主在 https://login.tailscale.com/a/g630e06fab8db4208 授权；iPhone 端还需装 Tailscale App 加同一 tailnet。
 - 上游 web 已自带 `manifest.webmanifest` + 图标 + `apple-mobile-web-app-*` meta，所以"加主屏幕"不用新写壳。
 
 ## 里程碑

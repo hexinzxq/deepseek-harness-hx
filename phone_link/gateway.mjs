@@ -29,6 +29,8 @@ const SECRET_PATH = join(homedir(), '.dsh-phone-link', 'secret')
 const COOKIE = 'plink'
 const CODE_TTL_MS = 10 * 60 * 1000
 const COOKIE_MAX_AGE_S = 90 * 24 * 60 * 60
+const MAX_ATTEMPTS = 5
+const LOCKOUT_MS = 60 * 1000
 
 /** Read the environment the gateway needs, from flags first, then the config file. */
 function readSettings() {
@@ -199,6 +201,11 @@ function proxyUpgrade(settings, upstreamCookie, req, socket, head) {
 /** Serve `/pair` and proxy everything else behind a valid Cookie. */
 export function startGateway(settings, secret, log = console.error) {
   const state = { code: null, expires: 0, upstreamCookie: null, address: null }
+  const maxAttempts = settings.maxAttempts ?? MAX_ATTEMPTS
+  const lockoutMs = settings.lockoutMs ?? LOCKOUT_MS
+  // A six-digit code is guessable given unlimited tries, so failures are counted
+  // per remote address and a locked address also invalidates the outstanding code.
+  const failures = new Map()
   const newCode = () => {
     state.code = String(randomInt(100000, 1000000))
     state.expires = Date.now() + CODE_TTL_MS
@@ -230,11 +237,33 @@ export function startGateway(settings, secret, log = console.error) {
     req.on('end', () => {
       const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
       const given = (form.get('code') ?? '').trim()
+      const from = req.socket.remoteAddress ?? 'unknown'
+      const seen = failures.get(from)
+      if (seen !== undefined && seen.count >= maxAttempts && Date.now() - seen.at < lockoutMs) {
+        const wait = Math.ceil((lockoutMs - (Date.now() - seen.at)) / 1000)
+        log(`pair refused from ${from}: locked for ${wait}s`)
+        res.writeHead(429, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(pairPage(`试错次数太多了，${wait} 秒后再试。`))
+      }
+      if (seen !== undefined && Date.now() - seen.at >= lockoutMs) failures.delete(from)
       const valid = state.code !== null && Date.now() < state.expires && given === state.code
       if (!valid) {
+        const next = failures.get(from) ?? { count: 0, at: Date.now() }
+        next.count += 1
+        next.at = Date.now()
+        failures.set(from, next)
+        log(`pair failed from ${from} (${next.count}/${maxAttempts})`)
+        if (next.count >= maxAttempts) {
+          // Retire the code too: an attacker who exhausted the attempts must not
+          // win by catching up with a code that is still valid afterwards.
+          state.code = null
+          log('pairing code retired after repeated failures')
+        }
         res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(pairPage('配对码不对，或者已经过期了。刷新看新码。'))
       }
+      failures.delete(from)
+      log(`pair ok from ${from}`)
       state.code = null
       res.writeHead(303, {
         'set-cookie': `${COOKIE}=${issueCookie(secret)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE_S}`,
