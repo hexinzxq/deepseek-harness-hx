@@ -47,6 +47,12 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 监听地址
+
+网关默认同时监听 `127.0.0.1:3080`（给 Tailscale 隧道）与本机 `en0` 的局域网地址（给同一个
+Wi-Fi 下的真机试）。要多绑或少绑，改 `run.sh` 里的 `hosts` 数组；`0.0.0.0` 这类通配地址会被
+拒绝——理由与 `dsh web` 一样，别把回环服务丢到网络上。
+
 ## 开机常驻
 
 ```sh

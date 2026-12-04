@@ -47,6 +47,12 @@ printf '{"upstream":"http://127.0.0.1:%s/","token":"%s"}\n' "$web_port" "$token"
 echo "token written to ${state}/config.json"
 
 echo "starting gateway on 127.0.0.1:${gw_port}"
-node "$here/gateway.mjs" --config "${state}/config.json" --host 127.0.0.1 --port "$gw_port"
+# Loopback for the tunnel, plus the LAN address so a phone on the same Wi-Fi
+# can be tested before Tailscale is authorized.
+hosts=(--host 127.0.0.1)
+lan="$(ipconfig getifaddr en0 2>/dev/null || true)"
+[ -n "$lan" ] && hosts+=(--host "$lan")
+
+node "$here/gateway.mjs" --config "${state}/config.json" "${hosts[@]}" --port "$gw_port"
 
 # Not reached: gateway.mjs runs in the foreground; Ctrl-C stops both.

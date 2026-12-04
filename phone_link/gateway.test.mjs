@@ -78,7 +78,7 @@ let lines = []
 before(async () => {
   upstream = await startUpstream()
   gateway = startGateway(
-    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, host: '127.0.0.1', port: 0 },
+    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1', '::1'], port: 0 },
     'test-secret',
     (line) => lines.push(line),
   )
@@ -90,10 +90,20 @@ before(async () => {
 })
 
 after(async () => {
-  gateway.server.closeAllConnections()
-  gateway.server.close()
+  for (const server of gateway.servers) {
+    server.closeAllConnections()
+    server.close()
+  }
   upstream.server.closeAllConnections()
   upstream.server.close()
+})
+
+test('every configured address serves the same page', async () => {
+  const [first, second] = gateway.state.addresses
+  assert.equal(first.address, '127.0.0.1')
+  assert.equal(second.address, '::1')
+  const res = await fetch(`http://[::1]:${second.port}/pair`)
+  assert.equal(res.status, 200)
 })
 
 test('an unpaired request is sent to /pair', async () => {

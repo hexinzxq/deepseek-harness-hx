@@ -38,7 +38,7 @@ function readSettings() {
     options: {
       upstream: { type: 'string', default: 'http://127.0.0.1:3099' },
       token: { type: 'string' },
-      host: { type: 'string' },
+      host: { type: 'string', multiple: true },
       port: { type: 'string', default: '3080' },
       config: { type: 'string', default: CONFIG_PATH },
     },
@@ -57,14 +57,20 @@ function readSettings() {
   if (typeof token !== 'string' || token.length < 16) {
     throw new Error('no launch token: pass --token or set "token" in ' + values.config)
   }
-  if (values.host === undefined) {
+  const hosts = values.host ?? (typeof file.hosts === 'object' && file.hosts !== null ? file.hosts : [])
+  if (hosts.length === 0) {
     throw new Error('no --host: bind one concrete address (dsh web refuses wildcard binds for this reason)')
+  }
+  for (const host of hosts) {
+    if (host === '0.0.0.0' || host === '::') {
+      throw new Error(`--host ${host} is a wildcard; pass one address per listener instead`)
+    }
   }
   const port = Number(values.port)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`--port must be 1-65535, got ${values.port}`)
   }
-  return { upstream, token, host: values.host, port }
+  return { upstream, token, hosts, port }
 }
 
 /** Load the Cookie-signing secret, creating it on first run. */
@@ -211,7 +217,7 @@ export function startGateway(settings, secret, log = console.error) {
     state.expires = Date.now() + CODE_TTL_MS
     log(`pairing code ${state.code} (valid 10 minutes)`)
   }
-  const server = createServer((req, res) => {
+  const handler = (req, res) => {
     const path = new URL(req.url ?? '/', 'http://phone').pathname
     if (path === '/pair') {
       if (req.method === 'POST') return handlePair(req, res)
@@ -228,7 +234,7 @@ export function startGateway(settings, secret, log = console.error) {
       return res.end()
     }
     proxyHttp(settings, state.upstreamCookie, req, res)
-  })
+  }
 
   /** Read the posted code, then sign a Cookie for this browser context. */
   function handlePair(req, res) {
@@ -273,28 +279,51 @@ export function startGateway(settings, secret, log = console.error) {
     })
   }
 
-  server.on('upgrade', (req, socket, head) => {
+  const onUpgrade = (req, socket, head) => {
     if (state.upstreamCookie === null || !verifyCookie(secret, cookies(req.headers.cookie)[COOKIE] ?? '')) {
       socket.destroy()
       return
     }
     proxyUpgrade(settings, state.upstreamCookie, req, socket, head)
-  })
+  }
+
+  // One listener per configured address: loopback for the tunnel, plus the LAN
+  // address when the phone should reach the Mac without Tailscale.
+  const servers = []
+  const serve = () => {
+    const server = createServer(handler)
+    server.on('upgrade', onUpgrade)
+    servers.push(server)
+    return server
+  }
+  for (const _ of settings.hosts) serve()
 
   return {
     state,
-    server,
+    get server() { return servers[0] },
+    servers,
     newCode,
-    listen: () => new Promise((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(settings.port, settings.host, () => {
-        state.address = server.address()
-        resolve(state.address)
-      })
-    }),
+    listen: async () => {
+      const addresses = []
+      for (const [index, server] of servers.entries()) {
+        const host = settings.hosts[index]
+        // eslint-disable-next-line no-await-in-loop -- one socket per configured address, bound in order
+        const address = await new Promise((resolve, reject) => {
+          server.once('error', reject)
+          server.listen(settings.port, host, () => resolve(server.address()))
+        })
+        addresses.push(address)
+      }
+      state.addresses = addresses
+      state.address = addresses[0]
+      return addresses
+    },
     close: () => new Promise((resolve) => {
-      server.closeAllConnections()
-      server.close(() => resolve())
+      for (const server of servers) {
+        server.closeAllConnections()
+        server.close(() => undefined)
+      }
+      resolve()
     }),
   }
 }
@@ -310,9 +339,11 @@ async function main() {
   const secret = readSecret()
   const gateway = startGateway(settings, secret)
   gateway.state.upstreamCookie = await signInUpstream(settings)
-  const address = await gateway.listen()
-  const where = typeof address === 'object' && address !== null ? address.port : settings.port
-  console.error(`phone_link gateway on http://${settings.host}:${where}/  → ${settings.upstream.href}`)
+  const where = (addresses) => addresses
+    .map((entry) => `http://${typeof entry === 'object' && entry !== null ? entry.address : '?'}:${typeof entry === 'object' && entry !== null ? entry.port : '?'}/`)
+    .join(' ')
+  const addresses = await gateway.listen()
+  console.error(`phone_link gateway on ${where(addresses)} → ${settings.upstream.href}`)
   gateway.newCode()
   process.on('SIGINT', () => { void gateway.close().then(() => process.exit(0)) })
 }
