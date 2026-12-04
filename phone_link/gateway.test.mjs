@@ -12,7 +12,7 @@ import { after, before, test } from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { issueCookie, readDevices, startGateway, verifyCookie } from './gateway.mjs'
+import { issueCookie, readDevices, startGateway, verifyCookie, writeDevices } from './gateway.mjs'
 
 const TOKEN = 'test-launch-token-0123456789'
 
@@ -78,6 +78,9 @@ function codeFrom(lines) {
 function pairedCookie() {
   const id = `test${Object.keys(gateway.state.devices).length}`
   gateway.state.devices[id] = { first: Date.now(), last: Date.now(), ip: '127.0.0.1' }
+  // The gateway reloads the registry when the file changes, so a device that
+  // only lives in memory would be dropped by the next request.
+  writeDevices({ devices: gateway.state.devices }, devicesPath)
   return `plink=${issueCookie('test-secret', id)}`
 }
 
@@ -85,11 +88,12 @@ let upstream
 let gateway
 let lines = []
 let stateDir
+let devicesPath
 
 before(async () => {
   upstream = await startUpstream()
   stateDir = mkdtempSync(join(tmpdir(), 'phone-link-'))
-  const devicesPath = join(stateDir, 'devices.json')
+  devicesPath = join(stateDir, 'devices.json')
   gateway = startGateway(
     { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1', '::1'], port: 0, devicesPath },
     'test-secret',
@@ -158,6 +162,8 @@ test('a wrong code is refused and a right one signs a Cookie', async () => {
   // Removing the entry is the revoke: the signed Cookie stops working.
   const id = value.split('.')[0]
   delete devices[id]
+  // Revoking is the file edit `--revoke` performs; the live gateway re-reads it.
+  writeDevices({ devices }, devicesPath)
   assert.ok(!verifyCookie('test-secret', value, devices))
   const after = await fetch(`${base}/`, { headers: { cookie: `plink=${value}` }, redirect: 'manual' })
   assert.equal(after.status, 303)
