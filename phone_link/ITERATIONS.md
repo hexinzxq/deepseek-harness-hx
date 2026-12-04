@@ -45,6 +45,12 @@
 - 验证：配对 303 → `--devices` 列出 `1ee72595e0aa531c` → `--revoke all` → 同一 Cookie 立刻 303（不用重启）；8/8 测试（新增「删掉设备后 Cookie 与请求都失效」）。
 - 提交 `2f5f5d5a`（+ 前一条 `22ec6da7` 双监听、`2c7cb8cd` 日志）。
 
+## 2026-12-04 收口
+
+- 当天提交：`22ec6da7` 双监听（loopback + LAN）、`2c7cb8cd` 日志、`90bd951c` 设备列表与吊销、`8e41af1a` 测试落盘修正。
+- 教训：把 `node --test … | grep` 和 `git commit` 用 `;` 串起来，测试红了照样提交并推上去（`90bd951c` 就是），下一条 `8e41af1a` 才修好。往后测试与提交之间用 `&&`。旁证：pre-push 的 gates 只查类型/空白，不跑 `node --test`，所以它拦不住。
+- 明天第一件事：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status`，若已授权就 `tailscale serve --bg http://127.0.0.1:3080`，拿 `https://dsh-mac.<tailnet>.ts.net` 后做 iPhone 真机配对 + 加主屏幕；仍 `Logged out` 就催一次授权链接，然后继续做「危险动作手机确认」的 Host 侧调研。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
