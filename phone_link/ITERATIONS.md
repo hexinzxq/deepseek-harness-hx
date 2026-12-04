@@ -37,6 +37,14 @@
 - 提交 `22ec6da7`。
 - 注意：CC Safety Net 会拦对局域网地址的 POST（`network.upload-remote`），所以真机配对的往返只在 loopback 上自动验证过，局域网侧只验到 GET。
 
+## 2026-12-04 D3b 设备列表与吊销
+
+- Cookie 从「时间戳+签名」改成「设备 id + 时间戳 + 签名」，配对时在 `~/.dsh-phone-link/devices.json` 记该设备，验证时要求 id 仍在表里——删条目即吊销。
+- `--devices` / `--revoke <id|all>` 两个命令只读注册表，不需要 token（一开始漏了，它们在 `readSettings()` 之后执行，直接报 `no launch token`）。
+- 运行中的网关按文件 mtime 重读注册表（60 秒一次的 last-seen 落盘与这里分开）：否则 `--revoke` 只是改文件，内存里还有，旧 Cookie 仍能进。
+- 验证：配对 303 → `--devices` 列出 `1ee72595e0aa531c` → `--revoke all` → 同一 Cookie 立刻 303（不用重启）；8/8 测试（新增「删掉设备后 Cookie 与请求都失效」）。
+- 提交 `2f5f5d5a`（+ 前一条 `22ec6da7` 双监听、`2c7cb8cd` 日志）。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

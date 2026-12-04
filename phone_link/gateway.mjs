@@ -16,7 +16,7 @@
  */
 
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, request as httpRequest } from 'node:http'
 import { connect as netConnect } from 'node:net'
 import { homedir } from 'node:os'
@@ -26,6 +26,7 @@ import { parseArgs } from 'node:util'
 
 const CONFIG_PATH = join(homedir(), '.dsh-phone-link.json')
 const SECRET_PATH = join(homedir(), '.dsh-phone-link', 'secret')
+const DEVICES_PATH = join(homedir(), '.dsh-phone-link', 'devices.json')
 const COOKIE = 'plink'
 const CODE_TTL_MS = 10 * 60 * 1000
 const COOKIE_MAX_AGE_S = 90 * 24 * 60 * 60
@@ -41,6 +42,8 @@ function readSettings() {
       host: { type: 'string', multiple: true },
       port: { type: 'string', default: '3080' },
       config: { type: 'string', default: CONFIG_PATH },
+      devices: { type: 'boolean', default: false },
+      revoke: { type: 'string' },
     },
   })
   let file = {}
@@ -82,22 +85,40 @@ function readSecret() {
   return readFileSync(SECRET_PATH, 'utf8').trim()
 }
 
+/** Read the paired-device registry, empty on first run. */
+function readDevices(path = DEVICES_PATH) {
+  if (!existsSync(path)) return { devices: {} }
+  const parsed = JSON.parse(readFileSync(path, 'utf8'))
+  const devices = typeof parsed?.devices === 'object' && parsed.devices !== null ? parsed.devices : {}
+  return { devices }
+}
+
+/** Persist the registry; the file names devices, so it stays 0600. */
+function writeDevices(registry, path = DEVICES_PATH) {
+  mkdirSync(join(homedir(), '.dsh-phone-link'), { recursive: true })
+  writeFileSync(path, JSON.stringify(registry, null, 2), { mode: 0o600 })
+}
+
 /** Sign a Cookie value so a phone cannot forge one by guessing. */
 function sign(secret, value) {
   return createHmac('sha256', secret).update(value).digest('base64url')
 }
 
-/** Build a Cookie payload naming when it was issued, plus its signature. */
-function issueCookie(secret) {
+/** Build a Cookie payload naming the device and when it was issued, plus a signature. */
+function issueCookie(secret, id) {
   const issued = Date.now().toString(36)
-  return `${issued}.${sign(secret, issued)}`
+  return `${id}.${issued}.${sign(secret, `${id}.${issued}`)}`
 }
 
-/** Accept a Cookie payload only when its signature matches and it is ours. */
-function verifyCookie(secret, raw) {
-  const [issued, mac] = raw.split('.')
-  if (issued === undefined || mac === undefined) return false
-  const expected = Buffer.from(sign(secret, issued))
+/**
+ * Accept a Cookie payload only when its signature matches, it is young enough,
+ * and the device is still in the registry — deleting the entry is the revoke.
+ */
+function verifyCookie(secret, raw, devices = null) {
+  const [id, issued, mac] = raw.split('.')
+  if (id === undefined || issued === undefined || mac === undefined) return false
+  if (devices !== null && devices[id] === undefined) return false
+  const expected = Buffer.from(sign(secret, `${id}.${issued}`))
   const actual = Buffer.from(mac)
   if (expected.length !== actual.length) return false
   if (!timingSafeEqual(expected, actual)) return false
@@ -205,13 +226,46 @@ function proxyUpgrade(settings, upstreamCookie, req, socket, head) {
 }
 
 /** Serve `/pair` and proxy everything else behind a valid Cookie. */
-export function startGateway(settings, secret, log = console.error) {
-  const state = { code: null, expires: 0, upstreamCookie: null, address: null }
+export function startGateway(settings, secret, log = console.error, registry = readDevices()) {
+  const state = { code: null, expires: 0, upstreamCookie: null, address: null, devices: registry.devices }
   const maxAttempts = settings.maxAttempts ?? MAX_ATTEMPTS
   const lockoutMs = settings.lockoutMs ?? LOCKOUT_MS
   // A six-digit code is guessable given unlimited tries, so failures are counted
   // per remote address and a locked address also invalidates the outstanding code.
   const failures = new Map()
+  const path = settings.devicesPath ?? DEVICES_PATH
+  const save = () => writeDevices({ devices: state.devices }, path)
+  // `--revoke` runs as a separate short process, so a running gateway has to
+  // notice the file changed; otherwise a revoked Cookie keeps working till restart.
+  let seenAt = existsSync(path) ? statSync(path).mtimeMs : 0
+  const refresh = () => {
+    if (!existsSync(path)) return
+    const stamp = statSync(path).mtimeMs
+    if (stamp === seenAt) return
+    seenAt = stamp
+    state.devices = readDevices(path).devices
+    log(`devices reloaded (${Object.keys(state.devices).length} paired)`)
+  }
+  // Last-seen times are cheap to hold in memory and expensive to fsync per
+  // request, so the file is refreshed at most once a minute.
+  let savedAt = 0
+  const touch = (id, ip) => {
+    const device = state.devices[id]
+    if (device === undefined) return
+    device.last = Date.now()
+    device.ip = ip
+    if (Date.now() - savedAt < 60_000) return
+    savedAt = Date.now()
+    save()
+  }
+  const paired = (request) => {
+    refresh()
+    const raw = cookies(request.headers.cookie)[COOKIE] ?? ''
+    if (!verifyCookie(secret, raw, state.devices)) return null
+    const id = raw.split('.')[0]
+    touch(id, request.socket.remoteAddress ?? 'unknown')
+    return id
+  }
   const newCode = () => {
     state.code = String(randomInt(100000, 1000000))
     state.expires = Date.now() + CODE_TTL_MS
@@ -229,7 +283,7 @@ export function startGateway(settings, secret, log = console.error) {
       res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
       return res.end('gateway is not signed in to the upstream yet\n')
     }
-    if (!verifyCookie(secret, cookies(req.headers.cookie)[COOKIE] ?? '')) {
+    if (paired(req) === null) {
       res.writeHead(303, { location: '/pair' })
       return res.end()
     }
@@ -269,10 +323,14 @@ export function startGateway(settings, secret, log = console.error) {
         return res.end(pairPage('配对码不对，或者已经过期了。刷新看新码。'))
       }
       failures.delete(from)
-      log(`pair ok from ${from}`)
+      const id = randomBytes(8).toString('hex')
+      const now = Date.now()
+      state.devices[id] = { first: now, last: now, ip: from }
+      save()
+      log(`pair ok from ${from} as device ${id}`)
       state.code = null
       res.writeHead(303, {
-        'set-cookie': `${COOKIE}=${issueCookie(secret)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE_S}`,
+        'set-cookie': `${COOKIE}=${issueCookie(secret, id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE_S}`,
         location: '/',
       })
       res.end()
@@ -280,7 +338,7 @@ export function startGateway(settings, secret, log = console.error) {
   }
 
   const onUpgrade = (req, socket, head) => {
-    if (state.upstreamCookie === null || !verifyCookie(secret, cookies(req.headers.cookie)[COOKIE] ?? '')) {
+    if (state.upstreamCookie === null || paired(req) === null) {
       socket.destroy()
       return
     }
@@ -335,6 +393,25 @@ function randomInt(min, max) {
 
 /** Run the gateway until interrupted. */
 async function main() {
+  // Device commands read the registry only, so they work without a token.
+  const registry = readDevices()
+  if (process.argv.includes('--devices') || process.argv.includes('--revoke')) {
+    const ids = Object.keys(registry.devices)
+    const revoke = process.argv[process.argv.indexOf('--revoke') + 1]
+    if (process.argv.includes('--revoke')) {
+      const targets = revoke === 'all' ? ids : [revoke]
+      for (const id of targets) delete registry.devices[id]
+      writeDevices(registry)
+      console.error(`revoked ${targets.length === 1 && revoke === 'all' ? `${ids.length} device(s)` : `${targets.length} device(s)`}`)
+    }
+    const rows = Object.entries(registry.devices)
+    if (rows.length === 0) console.error('no paired device')
+    for (const [id, device] of rows) {
+      const age = Math.round((Date.now() - device.last) / 60_000)
+      console.error(`${id}  first ${new Date(device.first).toISOString()}  last ${age}m ago  ${device.ip ?? '?'}`)
+    }
+    return
+  }
   const settings = readSettings()
   const secret = readSecret()
   const gateway = startGateway(settings, secret)
@@ -348,7 +425,7 @@ async function main() {
   process.on('SIGINT', () => { void gateway.close().then(() => process.exit(0)) })
 }
 
-export { main, pairPage, proxyHttp, sign, issueCookie, verifyCookie }
+export { issueCookie, main, pairPage, proxyHttp, readDevices, sign, verifyCookie, writeDevices }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   void main().catch((error) => {

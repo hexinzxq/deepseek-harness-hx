@@ -9,7 +9,10 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 
-import { issueCookie, startGateway, verifyCookie } from './gateway.mjs'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { issueCookie, readDevices, startGateway, verifyCookie } from './gateway.mjs'
 
 const TOKEN = 'test-launch-token-0123456789'
 
@@ -71,16 +74,27 @@ function codeFrom(lines) {
   return match[1]
 }
 
+/** A Cookie that names a device the running gateway knows about. */
+function pairedCookie() {
+  const id = `test${Object.keys(gateway.state.devices).length}`
+  gateway.state.devices[id] = { first: Date.now(), last: Date.now(), ip: '127.0.0.1' }
+  return `plink=${issueCookie('test-secret', id)}`
+}
+
 let upstream
 let gateway
 let lines = []
+let stateDir
 
 before(async () => {
   upstream = await startUpstream()
+  stateDir = mkdtempSync(join(tmpdir(), 'phone-link-'))
+  const devicesPath = join(stateDir, 'devices.json')
   gateway = startGateway(
-    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1', '::1'], port: 0 },
+    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1', '::1'], port: 0, devicesPath },
     'test-secret',
     (line) => lines.push(line),
+    readDevices(devicesPath),
   )
   gateway.state.upstreamCookie = await (async () => {
     const res = await fetch(`http://127.0.0.1:${upstream.port}/?token=${TOKEN}`, { redirect: 'manual' })
@@ -94,6 +108,7 @@ after(async () => {
     server.closeAllConnections()
     server.close()
   }
+  rmSync(stateDir, { recursive: true, force: true })
   upstream.server.closeAllConnections()
   upstream.server.close()
 })
@@ -135,8 +150,17 @@ test('a wrong code is refused and a right one signs a Cookie', async () => {
   assert.ok(cookie?.startsWith('plink='), 'the gateway signs its own Cookie')
   assert.match(cookie, /HttpOnly/)
   const value = cookie.split(';')[0].slice('plink='.length)
-  assert.ok(verifyCookie('test-secret', value))
-  assert.ok(!verifyCookie('another-secret', value))
+  const devices = gateway.state.devices
+  assert.ok(verifyCookie('test-secret', value, devices))
+  assert.ok(!verifyCookie('another-secret', value, devices))
+  assert.equal(Object.keys(devices).length, 1, 'pairing records the device')
+
+  // Removing the entry is the revoke: the signed Cookie stops working.
+  const id = value.split('.')[0]
+  delete devices[id]
+  assert.ok(!verifyCookie('test-secret', value, devices))
+  const after = await fetch(`${base}/`, { headers: { cookie: `plink=${value}` }, redirect: 'manual' })
+  assert.equal(after.status, 303)
 })
 
 test('a used code cannot be replayed', async () => {
@@ -148,7 +172,7 @@ test('a used code cannot be replayed', async () => {
 
 test('a paired request reaches the upstream page', async () => {
   const address = gateway.state.address
-  const cookie = `plink=${issueCookie('test-secret')}`
+  const cookie = pairedCookie()
   const res = await fetch(`http://127.0.0.1:${address.port}/`, { headers: { cookie } })
   assert.equal(res.status, 200)
   assert.match(await res.text(), /upstream page/)
@@ -157,7 +181,7 @@ test('a paired request reaches the upstream page', async () => {
 test('a paired WebSocket upgrades, an unpaired one is dropped', async () => {
   const address = gateway.state.address
   const paired = new WebSocket(`ws://127.0.0.1:${address.port}/api/remote.mux`, {
-    headers: { cookie: `plink=${issueCookie('test-secret')}` },
+    headers: { cookie: pairedCookie() },
   })
   const opened = await settle((done) => {
     paired.onopen = () => done(true)

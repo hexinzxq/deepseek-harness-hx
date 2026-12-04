@@ -47,6 +47,19 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 设备列表与吊销
+
+配对成功后网关会在 `~/.dsh-phone-link/devices.json` 记一条设备（首次/最近时间、来源地址），Cookie 里带的是设备 id，所以删掉那条就是吊销：
+
+```sh
+node phone_link/gateway.mjs --devices        # 看谁配对过
+node phone_link/gateway.mjs --revoke <id>    # 吊销一台
+node phone_link/gateway.mjs --revoke all     # 全部吊销
+```
+
+正在跑的网关会看见文件变化（按 mtime 重读），不用重启；实测吊销后旧 Cookie 立刻变 303。
+这两个命令不需要 token，单独跑就行。
+
 ## 监听地址
 
 网关默认同时监听 `127.0.0.1:3080`（给 Tailscale 隧道）与本机 `en0` 的局域网地址（给同一个
