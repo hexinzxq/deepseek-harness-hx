@@ -29,10 +29,18 @@
 - 验证：`/pair` 200 → 用 `agent.err` 里的码配对 303 → 页面 200；`kill` 网关后 25 秒内 launchd 重拉（新 pid）、重新配对仍 200。
 - 提交 `f4f4b652`。
 
+## 2026-12-04 D4b 同时监听回环与局域网
+
+- `--host` 改成可重复，每地址一个 listener（`for (const _ of settings.hosts) serve()`），通配地址 `0.0.0.0`/`::` 直接拒绝，理由与 `dsh web` 一致。
+- `run.sh` 绑 `127.0.0.1`（给隧道）加 `ipconfig getifaddr en0`（给同 Wi-Fi 真机）；重装 agent 后 `127.0.0.1:3080/pair` 与 `192.168.31.160:3080/pair` 都 200。
+- 8/8 测试（新增「每个地址都服务同一页面」，第二地址用 `::1`——本机 `127.0.0.2` 是 `EADDRNOTAVAIL`）。
+- 提交 `22ec6da7`。
+- 注意：CC Safety Net 会拦对局域网地址的 POST（`network.upload-remote`），所以真机配对的往返只在 loopback 上自动验证过，局域网侧只验到 GET。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
-2. 网关现在只绑 `127.0.0.1`（等隧道）。要在同一 Wi-Fi 先试真机，把 LaunchAgent 的 `--host` 换成 `192.168.31.160` 再 `--status` 复核。
+2. 同 Wi-Fi 可以直接从 iPhone 打开 `http://192.168.31.160:3080/pair`，配对码在 `~/.dsh-phone-link/agent.err`（`pairing code NNNNNN`，10 分钟有效）；走 HTTP 时 iOS 不能加主屏幕为 PWA，要等 Tailscale 的 HTTPS。
 3. **CI 无法确认**：fork 的 Actions 默认关，且上游 `.github/workflows/ci.yml` 只对 `pull_request` 触发，push 不产生 run。每窗的替代验收是 pre-push 的 `typecheck` + `node --test phone_link/gateway.test.mjs`。
 
 ## 待办（按顺序）
