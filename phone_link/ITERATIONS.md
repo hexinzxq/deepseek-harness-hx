@@ -66,6 +66,13 @@
 - 验证：9/9 测试（新增两条 `formatStatus` 断言）；真机执行 exit 0，四行齐全，tailnet 那行带授权链接。
 - 提交 `ac5b0f75`。
 
+## 2026-12-05 收口
+
+- 当天提交：`8b1aa70d` 访问日志、`a8b45c29` `--status` 自检（README 两节同步）。
+- 环境教训：`git push` 报 `SSL_ERROR_SYSCALL` 时先看代理节点——`🔰 手动选择` 指的 `台湾 B07` delay 测试失败（`香港 A03`/`新加坡 A10` 这些旧名字已不存在，查 delay 回 `Resource not found`），换 `加拿大 B01`（328ms）后 `github.com` 直连与代理都 200，重推即过。
+- 当天状态：`--status` 输出 `gateway ok` / `upstream ok (HTTP 303)` / `devices none paired` / `tailnet Logged out — https://login.tailscale.com/a/g630e06fab8db4208`。
+- 明天第一件事：跑 `node phone_link/gateway.mjs --status`；tailnet 若已授权就 `tailscale serve --bg http://127.0.0.1:3080`，拿 `https://dsh-mac.<tailnet>.ts.net` 做 iPhone 真机配对与加主屏幕；仍 `Logged out` 则继续做「危险动作手机确认」在 Host 侧的调研（读 `packages/guard`、`packages/interaction`、`packages/computer-use` 的现有确认机制，找出手机侧该拦什么）。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
