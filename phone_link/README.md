@@ -47,6 +47,17 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 访问日志
+
+每个经网关转发的请求追加一行到 `~/.dsh-phone-link/access.jsonl`：
+
+```json
+{"at":"2026-12-05T04:31:02.118Z","device":"1ee72595e0aa531c","ip":"127.0.0.1","method":"GET","path":"/","status":200}
+```
+
+手机本身不存数据，这个文件是「它通过网关做了什么」的唯一记录；超过 5 MB 从头清空。
+写失败只吞掉这一行，不影响请求——磁盘满不该让代理挂掉。
+
 ## 设备列表与吊销
 
 配对成功后网关会在 `~/.dsh-phone-link/devices.json` 记一条设备（首次/最近时间、来源地址），Cookie 里带的是设备 id，所以删掉那条就是吊销：

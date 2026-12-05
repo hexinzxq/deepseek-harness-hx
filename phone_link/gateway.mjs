@@ -16,7 +16,7 @@
  */
 
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, request as httpRequest } from 'node:http'
 import { connect as netConnect } from 'node:net'
 import { homedir } from 'node:os'
@@ -27,6 +27,8 @@ import { parseArgs } from 'node:util'
 const CONFIG_PATH = join(homedir(), '.dsh-phone-link.json')
 const SECRET_PATH = join(homedir(), '.dsh-phone-link', 'secret')
 const DEVICES_PATH = join(homedir(), '.dsh-phone-link', 'devices.json')
+const ACCESS_LOG = join(homedir(), '.dsh-phone-link', 'access.jsonl')
+const ACCESS_LOG_MAX = 5 * 1024 * 1024
 const COOKIE = 'plink'
 const CODE_TTL_MS = 10 * 60 * 1000
 const COOKIE_MAX_AGE_S = 90 * 24 * 60 * 60
@@ -97,6 +99,20 @@ function readDevices(path = DEVICES_PATH) {
 function writeDevices(registry, path = DEVICES_PATH) {
   mkdirSync(join(homedir(), '.dsh-phone-link'), { recursive: true })
   writeFileSync(path, JSON.stringify(registry, null, 2), { mode: 0o600 })
+}
+
+/**
+ * Append one JSON line per proxied request. The phone holds no data of its own,
+ * so this file is the only record of what it did through the gateway.
+ */
+function appendAccess(line, path = ACCESS_LOG) {
+  try {
+    mkdirSync(join(homedir(), '.dsh-phone-link'), { recursive: true })
+    if (existsSync(path) && statSync(path).size > ACCESS_LOG_MAX) writeFileSync(path, '', { mode: 0o600 })
+    appendFileSync(path, `${JSON.stringify(line)}\n`, { mode: 0o600 })
+  } catch {
+    // A full disk must not take the proxy down; the request still answers.
+  }
 }
 
 /** Sign a Cookie value so a phone cannot forge one by guessing. */
@@ -283,10 +299,21 @@ export function startGateway(settings, secret, log = console.error, registry = r
       res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
       return res.end('gateway is not signed in to the upstream yet\n')
     }
-    if (paired(req) === null) {
+    const device = paired(req)
+    if (device === null) {
       res.writeHead(303, { location: '/pair' })
       return res.end()
     }
+    res.on('finish', () => {
+      appendAccess({
+        at: new Date().toISOString(),
+        device,
+        ip: req.socket.remoteAddress ?? 'unknown',
+        method: req.method ?? 'GET',
+        path: req.url ?? '/',
+        status: res.statusCode,
+      }, settings.accessLog ?? ACCESS_LOG)
+    })
     proxyHttp(settings, state.upstreamCookie, req, res)
   }
 

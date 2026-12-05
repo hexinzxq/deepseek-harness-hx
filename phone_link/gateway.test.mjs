@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { issueCookie, readDevices, startGateway, verifyCookie, writeDevices } from './gateway.mjs'
@@ -89,13 +89,15 @@ let gateway
 let lines = []
 let stateDir
 let devicesPath
+let accessLog
 
 before(async () => {
   upstream = await startUpstream()
   stateDir = mkdtempSync(join(tmpdir(), 'phone-link-'))
   devicesPath = join(stateDir, 'devices.json')
+  accessLog = join(stateDir, 'access.jsonl')
   gateway = startGateway(
-    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1', '::1'], port: 0, devicesPath },
+    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1', '::1'], port: 0, devicesPath, accessLog },
     'test-secret',
     (line) => lines.push(line),
     readDevices(devicesPath),
@@ -182,6 +184,13 @@ test('a paired request reaches the upstream page', async () => {
   const res = await fetch(`http://127.0.0.1:${address.port}/`, { headers: { cookie } })
   assert.equal(res.status, 200)
   assert.match(await res.text(), /upstream page/)
+
+  // The access log names the device that read the page.
+  const lines = readFileSync(accessLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+  const entry = lines.at(-1)
+  assert.equal(entry.path, '/')
+  assert.equal(entry.status, 200)
+  assert.match(entry.device, /^test/)
 })
 
 test('a paired WebSocket upgrades, an unpaired one is dropped', async () => {

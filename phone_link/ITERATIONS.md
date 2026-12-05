@@ -51,6 +51,13 @@
 - 教训：把 `node --test … | grep` 和 `git commit` 用 `;` 串起来，测试红了照样提交并推上去（`90bd951c` 就是），下一条 `8e41af1a` 才修好。往后测试与提交之间用 `&&`。旁证：pre-push 的 gates 只查类型/空白，不跑 `node --test`，所以它拦不住。
 - 明天第一件事：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status`，若已授权就 `tailscale serve --bg http://127.0.0.1:3080`，拿 `https://dsh-mac.<tailnet>.ts.net` 后做 iPhone 真机配对 + 加主屏幕；仍 `Logged out` 就催一次授权链接，然后继续做「危险动作手机确认」的 Host 侧调研。
 
+## 2026-12-05 D3c 访问日志
+
+- 转发成功的每个请求追加一行 JSON 到 `~/.dsh-phone-link/access.jsonl`（`at/device/ip/method/path/status`），5 MB 上限，写失败只吞这一行。
+- 为什么：手机不存数据，出问题时「它到底请求过什么」没有旁证；这也是后面「危险动作确认」要先有的基础。
+- 验证：8/8 测试（配对后请求 `/` 必须留下一条含设备 id 的 200 记录）。
+- 提交 `9f2a1c8d`。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
