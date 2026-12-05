@@ -12,7 +12,7 @@ import { after, before, test } from 'node:test'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { issueCookie, readDevices, startGateway, verifyCookie, writeDevices } from './gateway.mjs'
+import { formatStatus, issueCookie, readDevices, startGateway, verifyCookie, writeDevices } from './gateway.mjs'
 
 const TOKEN = 'test-launch-token-0123456789'
 
@@ -224,4 +224,28 @@ test('repeated wrong codes lock the address and retire the code', async () => {
   }
   assert.equal(status, 429, 'the address locks after repeated failures')
   assert.equal(gateway.state.code, null, 'the outstanding code is retired')
+})
+
+test('the status summary says which part is down', () => {
+  const up = formatStatus({
+    gateway: { ok: true, port: 3080, error: '' },
+    upstream: { ok: true, href: 'http://127.0.0.1:3099/', status: 'HTTP 303', error: '' },
+    devices: 2,
+    tailnet: 'Logged out — authorize in the browser',
+    lastAccess: 'now',
+  })
+  assert.match(up, /gateway {2}ok/)
+  assert.match(up, /2 paired/)
+  assert.match(up, /last {5}now/)
+
+  const down = formatStatus({
+    gateway: { ok: false, port: 3080, error: 'connect ECONNREFUSED' },
+    upstream: { ok: false, href: 'http://127.0.0.1:3099/', status: '', error: 'connect ECONNREFUSED' },
+    devices: 0,
+    tailnet: 'tailscale not installed (brew install tailscale)',
+    lastAccess: null,
+  })
+  assert.match(down, /gateway {2}down {2}connect ECONNREFUSED/)
+  assert.match(down, /none paired/)
+  assert.match(down, /tailscale not installed/)
 })

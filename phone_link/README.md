@@ -47,6 +47,16 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 一条命令看状态
+
+```sh
+node phone_link/gateway.mjs --status
+```
+
+四行：网关在不在（`/pair` 的 HTTP 码）、上游 `dsh web` 能不能用当前 token 换 Cookie、
+配对了几台设备、Tailscale 是登录了还是给了授权链接；有访问日志时再补一行最近一次请求。
+网关或上游任一不通就 exit 1，方便放进脚本或收口检查。
+
 ## 访问日志
 
 每个经网关转发的请求追加一行到 `~/.dsh-phone-link/access.jsonl`：

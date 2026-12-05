@@ -22,6 +22,7 @@ import { connect as netConnect } from 'node:net'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 
 const CONFIG_PATH = join(homedir(), '.dsh-phone-link.json')
@@ -36,16 +37,17 @@ const MAX_ATTEMPTS = 5
 const LOCKOUT_MS = 60 * 1000
 
 /** Read the environment the gateway needs, from flags first, then the config file. */
-function readSettings() {
+function readSettings(defaultConfig = CONFIG_PATH, requireHosts = true) {
   const { values } = parseArgs({
     options: {
       upstream: { type: 'string', default: 'http://127.0.0.1:3099' },
       token: { type: 'string' },
       host: { type: 'string', multiple: true },
       port: { type: 'string', default: '3080' },
-      config: { type: 'string', default: CONFIG_PATH },
+      config: { type: 'string', default: defaultConfig },
       devices: { type: 'boolean', default: false },
       revoke: { type: 'string' },
+      status: { type: 'boolean', default: false },
     },
   })
   let file = {}
@@ -63,7 +65,7 @@ function readSettings() {
     throw new Error('no launch token: pass --token or set "token" in ' + values.config)
   }
   const hosts = values.host ?? (typeof file.hosts === 'object' && file.hosts !== null ? file.hosts : [])
-  if (hosts.length === 0) {
+  if (requireHosts && hosts.length === 0) {
     throw new Error('no --host: bind one concrete address (dsh web refuses wildcard binds for this reason)')
   }
   for (const host of hosts) {
@@ -71,7 +73,7 @@ function readSettings() {
       throw new Error(`--host ${host} is a wildcard; pass one address per listener instead`)
     }
   }
-  const port = Number(values.port)
+  const port = Number(file.port ?? values.port)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`--port must be 1-65535, got ${values.port}`)
   }
@@ -413,6 +415,77 @@ export function startGateway(settings, secret, log = console.error, registry = r
   }
 }
 
+/** Render the probe results as the four lines `--status` prints. */
+function formatStatus(report) {
+  const lines = []
+  lines.push(report.gateway.ok
+    ? `gateway  ok  http://127.0.0.1:${report.gateway.port}/pair`
+    : `gateway  down  ${report.gateway.error}`)
+  lines.push(report.upstream.ok
+    ? `upstream ${report.upstream.href}  ok (${report.upstream.status})`
+    : `upstream ${report.upstream.href}  ${report.upstream.error}`)
+  lines.push(`devices  ${report.devices === 0 ? 'none paired' : `${report.devices} paired`}`)
+  lines.push(`tailnet  ${report.tailnet}`)
+  if (report.lastAccess !== null) lines.push(`last     ${report.lastAccess}`)
+  return lines.join('\n')
+}
+
+/** Probe the gateway, the upstream, the registry and the tailnet for one summary. */
+async function status() {
+  const fromAgent = join(homedir(), '.dsh-phone-link', 'config.json')
+  const settings = readSettings(existsSync(fromAgent) ? fromAgent : CONFIG_PATH, false)
+  const port = settings.port
+  const report = {
+    gateway: { ok: false, port, error: '' },
+    upstream: { ok: false, href: settings.upstream.href, status: '', error: '' },
+    devices: Object.keys(readDevices().devices).length,
+    tailnet: 'unknown',
+    lastAccess: null,
+  }
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/pair`, { signal: AbortSignal.timeout(4000) })
+    report.gateway.ok = res.status === 200
+    report.gateway.error = `HTTP ${res.status}`
+  } catch (error) {
+    report.gateway.error = error instanceof Error ? error.message : String(error)
+  }
+  try {
+    const res = await fetch(`${settings.upstream.href}?token=${settings.token}`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(4000),
+    })
+    report.upstream.ok = res.status === 303 || res.status === 200
+    report.upstream.status = `HTTP ${res.status}`
+  } catch (error) {
+    report.upstream.error = error instanceof Error ? error.message : String(error)
+  }
+  {
+    // `tailscale status` exits non-zero while logged out, so read stdout anyway.
+    const run = spawnSync('tailscale', [
+      `--socket=${join(homedir(), '.dsh-phone-link', 'tailscaled.sock')}`,
+      'status',
+    ], { encoding: 'utf8', timeout: 4000 })
+    const out = (run.stdout ?? '').trim()
+    if (run.error?.code === 'ENOENT') {
+      report.tailnet = 'tailscale not installed (brew install tailscale)'
+    } else if (out === '') {
+      report.tailnet = `tailscale did not answer (${(run.stderr ?? '').trim().split('\n')[0] || `exit ${run.status}`})`
+    } else {
+      const [first, second] = out.split('\n')
+      report.tailnet = /^Logged out/.test(first ?? '') ? `Logged out — ${second?.trim() ?? 'authorize in the browser'}` : (first ?? '').trim()
+    }
+  }
+  const log = join(homedir(), '.dsh-phone-link', 'access.jsonl')
+  if (existsSync(log)) {
+    const tail = readFileSync(log, 'utf8').trim().split('\n').slice(-1)[0]
+    if (tail !== '' && tail !== undefined) {
+      const entry = JSON.parse(tail)
+      report.lastAccess = `${entry.at} ${entry.device} ${entry.method} ${entry.path} ${entry.status}`
+    }
+  }
+  return report
+}
+
 /** A plain integer in [min, max). */
 function randomInt(min, max) {
   return min + Math.floor((randomBytes(4).readUInt32BE(0) / 2 ** 32) * (max - min))
@@ -439,6 +512,12 @@ async function main() {
     }
     return
   }
+  if (process.argv.includes('--status')) {
+    const report = await status()
+    console.error(formatStatus(report))
+    process.exitCode = report.gateway.ok && report.upstream.ok ? 0 : 1
+    return
+  }
   const settings = readSettings()
   const secret = readSecret()
   const gateway = startGateway(settings, secret)
@@ -452,7 +531,7 @@ async function main() {
   process.on('SIGINT', () => { void gateway.close().then(() => process.exit(0)) })
 }
 
-export { issueCookie, main, pairPage, proxyHttp, readDevices, sign, verifyCookie, writeDevices }
+export { formatStatus, issueCookie, main, pairPage, proxyHttp, readDevices, sign, verifyCookie, writeDevices }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   void main().catch((error) => {

@@ -58,6 +58,14 @@
 - 验证：8/8 测试（配对后请求 `/` 必须留下一条含设备 id 的 200 记录）。
 - 提交 `9f2a1c8d`。
 
+## 2026-12-05 D5a `--status` 自检
+
+- 四行：网关 `/pair` 码、上游带 token 换 Cookie 的结果、配对设备数、Tailscale 状态（未登录时直接给授权链接）；有日志再加最近一次访问。网关或上游任一不通 exit 1。
+- 为什么要：每窗收口都要人肉 `curl` + `tailscale status` + 查日志，三件事该是一条命令；也顺手把「Tailscale 到底授权没有」变成可粘贴的证据。
+- 三个坑：`--status` 走 `readSettings()` 会被 `--host`/token 校验拦死（agent 的配置在 `~/.dsh-phone-link/config.json`，默认只读 `~/.dsh-phone-link.json`）；`tailscale status` 未登录时 exit 非零，`execFileSync` 直接抛异常吞掉 stdout，换 `spawnSync` 才读得到 `Logged out` 那两行。
+- 验证：9/9 测试（新增两条 `formatStatus` 断言）；真机执行 exit 0，四行齐全，tailnet 那行带授权链接。
+- 提交 `ac5b0f75`。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
