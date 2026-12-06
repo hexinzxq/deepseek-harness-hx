@@ -53,7 +53,8 @@ node phone_link/gateway.mjs \
 node phone_link/gateway.mjs --read-only …   # 或在 config 里写 "readOnly": true
 ```
 
-配对后的请求里只有 `GET` / `HEAD` 会被转发，其余一律 403
+`run.sh` 默认就带这个开关（`DSH_PHONE_LINK_MODE=rw` 才放开），因为手机上的审批卡片
+还没在真机验证过。配对后的请求里只有 `GET` / `HEAD` 会被转发，其余一律 403
 `{"error": "read-only gateway: only GET and HEAD are forwarded"}`。在手机侧「危险动作确认」做好之前，
 用这个模式把网关交出去：能看进度、看页面，改不了任何东西。
 

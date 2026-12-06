@@ -81,6 +81,12 @@
 - 验证：10/10 测试（新增只读用例：`POST` 403、`GET` 200）。
 - 提交见 `2026-12-06` 收口条。
 
+## 2026-12-06 D3e 常驻默认只读
+
+- `run.sh` 默认给网关加 `--read-only`，`DSH_PHONE_LINK_MODE=rw` 才放开；理由是手机端的审批卡片还没在真机验证。
+- 真实进程验证：重装 agent 后配对 303 → `GET /` 200 → `POST /api/anything` 403 `{"error":"read-only gateway: only GET and HEAD are forwarded"}`；`POST /pair` 不受影响（在只读判断之前处理）。
+- 提交见 `2026-12-06` 收口条（当日第二次）。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

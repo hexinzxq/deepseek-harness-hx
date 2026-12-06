@@ -50,6 +50,8 @@
       配对后页面 200、WS 升级成功、未配对 WS 断开）。验收：本机 curl 真跑过一遍。
 - [ ] **D2b 手机实机**（等 Tailscale 授权，暂时用手动 `tailscale serve`）：手机同网 Wi-Fi 打开 `http://<ip>:3080/pair` 配对 → 添加到主屏幕 → 发一句话。
       需要机主报一下手机是 iPhone 还是 Android。
+- [x] **D3 安全（部分）**：配对码 5 次/60 秒锁定、设备账本与 `--revoke`、访问日志、`--read-only`
+      （`run.sh` 默认只读）。剩下的「危险动作确认」按 `CONFIRM.md` 走 `user-approval`，不在网关做。
 - [ ] **D3 安全**：配对码（一次性、限时）→ 换长期 cookie；设备白名单；危险动作（写文件、执行命令、发消息）
       在手机上点确认；所有命令落 `~/.dsh/phone-link/audit.jsonl`。
 - [x] **D4 常驻**：`install-agent.sh` 装 LaunchAgent（`RunAtLoad` + `KeepAlive` + 15s 节流），

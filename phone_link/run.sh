@@ -53,6 +53,12 @@ hosts=(--host 127.0.0.1)
 lan="$(ipconfig getifaddr en0 2>/dev/null || true)"
 [ -n "$lan" ] && hosts+=(--host "$lan")
 
-node "$here/gateway.mjs" --config "${state}/config.json" "${hosts[@]}" --port "$gw_port"
+# Until tool approvals can be answered on the phone, the gateway is read-only:
+# it shows the run and forwards nothing that could change it. Set
+# DSH_PHONE_LINK_MODE=rw once a real device has approved an action.
+mode=(--read-only)
+[ "${DSH_PHONE_LINK_MODE:-ro}" = "rw" ] && mode=()
+
+node "$here/gateway.mjs" --config "${state}/config.json" "${hosts[@]}" --port "$gw_port" "${mode[@]}"
 
 # Not reached: gateway.mjs runs in the foreground; Ctrl-C stops both.
