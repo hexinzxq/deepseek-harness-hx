@@ -87,6 +87,15 @@
 - 真实进程验证：重装 agent 后配对 303 → `GET /` 200 → `POST /api/anything` 403 `{"error":"read-only gateway: only GET and HEAD are forwarded"}`；`POST /pair` 不受影响（在只读判断之前处理）。
 - 提交见 `2026-12-06` 收口条（当日第二次）。
 
+## 2026-12-06 收口
+
+- 当天提交：`ecd9af5a` 只读模式 + `CONFIRM.md` 确认机制调研、`6b178618` 常驻 agent 默认只读。
+- 判断记下来备查：审批不搬进网关。网关只转发 HTTP/WebSocket，解析帧做「危险动作识别」等于维护一份会漂的私有协议副本；
+  正确的家是 `packages/interaction/user-approval`（+ `permission-presets`/`action-cards`），剩下的活是 `apps/web` 的窄屏呈现。
+- 真机状态：`gateway ok` / `upstream ok` / `devices` 0（收口前吊销过演示设备）/ `tailnet Logged out`。
+- 明天第一件事：`node phone_link/gateway.mjs --status`；授权了就 `tailscale serve --bg http://127.0.0.1:3080`，
+  真机先打开只读页面，确认审批卡片在小屏可见可点之后再 `DSH_PHONE_LINK_MODE=rw`；没授权就做 `apps/web` 窄屏审批卡片。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
