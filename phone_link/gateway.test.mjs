@@ -226,6 +226,31 @@ test('repeated wrong codes lock the address and retire the code', async () => {
   assert.equal(gateway.state.code, null, 'the outstanding code is retired')
 })
 
+test('a read-only gateway refuses anything but GET and HEAD', async () => {
+  const readOnly = startGateway(
+    { upstream: new URL(`http://127.0.0.1:${upstream.port}/`), token: TOKEN, hosts: ['127.0.0.1'], port: 0, readOnly: true, devicesPath },
+    'test-secret',
+    () => {},
+    readDevices(devicesPath),
+  )
+  readOnly.state.upstreamCookie = gateway.state.upstreamCookie
+  await readOnly.listen()
+  const { port } = readOnly.state.address
+  const id = 'readonly-test'
+  readOnly.state.devices[id] = { first: Date.now(), last: Date.now(), ip: '127.0.0.1' }
+  writeDevices({ devices: readOnly.state.devices }, devicesPath)
+  const cookie = `plink=${issueCookie('test-secret', id)}`
+  const posted = await fetch(`http://127.0.0.1:${port}/api/anything`, { method: 'POST', headers: { cookie }, body: 'x' })
+  assert.equal(posted.status, 403)
+  assert.match(await posted.text(), /read-only gateway/)
+  const read = await fetch(`http://127.0.0.1:${port}/`, { headers: { cookie } })
+  assert.equal(read.status, 200)
+  for (const server of readOnly.servers) {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
 test('the status summary says which part is down', () => {
   const up = formatStatus({
     gateway: { ok: true, port: 3080, error: '' },

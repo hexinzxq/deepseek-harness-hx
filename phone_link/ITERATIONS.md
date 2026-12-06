@@ -73,6 +73,14 @@
 - 当天状态：`--status` 输出 `gateway ok` / `upstream ok (HTTP 303)` / `devices none paired` / `tailnet Logged out — https://login.tailscale.com/a/g630e06fab8db4208`。
 - 明天第一件事：跑 `node phone_link/gateway.mjs --status`；tailnet 若已授权就 `tailscale serve --bg http://127.0.0.1:3080`，拿 `https://dsh-mac.<tailnet>.ts.net` 做 iPhone 真机配对与加主屏幕；仍 `Logged out` 则继续做「危险动作手机确认」在 Host 侧的调研（读 `packages/guard`、`packages/interaction`、`packages/computer-use` 的现有确认机制，找出手机侧该拦什么）。
 
+## 2026-12-06 D3d 只读模式 + 确认机制调研
+
+- `--read-only`：配对后只转发 `GET`/`HEAD`，其余 403 JSON；作用是把网关先当只读终端交出去。
+- 调研结论写进 `phone_link/CONFIRM.md`：审批该走 `packages/interaction/user-approval`（唯一的「人同意」缝），
+  网关不该解析 WebSocket 帧做危险动作识别——那是维护一份会漂的私有协议副本。
+- 验证：10/10 测试（新增只读用例：`POST` 403、`GET` 200）。
+- 提交见 `2026-12-06` 收口条。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

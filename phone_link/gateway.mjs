@@ -48,6 +48,7 @@ function readSettings(defaultConfig = CONFIG_PATH, requireHosts = true) {
       devices: { type: 'boolean', default: false },
       revoke: { type: 'string' },
       status: { type: 'boolean', default: false },
+      'read-only': { type: 'boolean', default: false },
     },
   })
   let file = {}
@@ -73,11 +74,12 @@ function readSettings(defaultConfig = CONFIG_PATH, requireHosts = true) {
       throw new Error(`--host ${host} is a wildcard; pass one address per listener instead`)
     }
   }
+  const readOnly = values['read-only'] === true || file.readOnly === true
   const port = Number(file.port ?? values.port)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`--port must be 1-65535, got ${values.port}`)
   }
-  return { upstream, token, hosts, port }
+  return { upstream, token, hosts, port, readOnly }
 }
 
 /** Load the Cookie-signing secret, creating it on first run. */
@@ -305,6 +307,12 @@ export function startGateway(settings, secret, log = console.error, registry = r
     if (device === null) {
       res.writeHead(303, { location: '/pair' })
       return res.end()
+    }
+    // A phone that only watches the run cannot change it: this mode exists so
+    // the gateway can be handed to a phone before tool-level approvals land.
+    if (settings.readOnly === true && req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify({ error: 'read-only gateway: only GET and HEAD are forwarded' }))
     }
     res.on('finish', () => {
       appendAccess({

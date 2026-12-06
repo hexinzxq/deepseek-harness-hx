@@ -47,6 +47,16 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 只读模式
+
+```sh
+node phone_link/gateway.mjs --read-only …   # 或在 config 里写 "readOnly": true
+```
+
+配对后的请求里只有 `GET` / `HEAD` 会被转发，其余一律 403
+`{"error": "read-only gateway: only GET and HEAD are forwarded"}`。在手机侧「危险动作确认」做好之前，
+用这个模式把网关交出去：能看进度、看页面，改不了任何东西。
+
 ## 一条命令看状态
 
 ```sh
