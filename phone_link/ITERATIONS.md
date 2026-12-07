@@ -96,6 +96,20 @@
 - 明天第一件事：`node phone_link/gateway.mjs --status`；授权了就 `tailscale serve --bg http://127.0.0.1:3080`，
   真机先打开只读页面，确认审批卡片在小屏可见可点之后再 `DSH_PHONE_LINK_MODE=rw`；没授权就做 `apps/web` 窄屏审批卡片。
 
+## 2026-12-07 D6 发现上游已有配对：网关降级
+
+- 读 `packages/client/remote-connection` 确认：`POST /pairing/request|status|cancel`（匿名）、
+  设置里的配对请求卡片（允许/拒绝、sourceIp、完整权限警告）、批准后 30 天 Remote Cookie——我们要的
+  「手机 + 桌面确认」上游已经做完，而且比我做的只读档更对。
+- 实测申请侧：`curl -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:3098'
+  -H 'Sec-Fetch-Site: same-origin' -d '{"id":"<uuid>","secret":"<43 字符 base64url>"}'
+  http://127.0.0.1:3098/pairing/request` → 200，回 `code: RCE7WVD4`、`expiresInMs: 300000`；
+  不带 Origin/Sec-Fetch-Site 时回 `{"status":"invalid"}`。
+- 结论：`gateway.mjs` 的配对/Cookie/设备账本/只读是重复实现，降级为「只读快速查看」的备用入口，
+  不再加功能；真机主路径 = web 绑 LAN（或 Tailscale serve）→ 手机配对 → 桌面审批。
+- 下一步：真机走一遍上游配对（需要 Tailscale 或同 Wi-Fi + 手机会话），成功后考虑删掉网关里的
+  重复部分，只留 `--status` 这类运维便利。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

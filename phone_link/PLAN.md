@@ -39,6 +39,30 @@
   等机主在 https://login.tailscale.com/a/g630e06fab8db4208 授权；iPhone 端还需装 Tailscale App 加同一 tailnet。
 - 上游 web 已自带 `manifest.webmanifest` + 图标 + `apple-mobile-web-app-*` meta，所以"加主屏幕"不用新写壳。
 
+## 2026-12-07 更正：上游已经有设备配对，网关不该重复造
+
+上游 `packages/client/remote-connection` 实现的就是我们要的东西：手机打开
+`/?login=qr`（或匿名页的「配对」卡片）→ 生成请求 → 桌面在 设置 → 远程连接 → 配对请求 里
+点「允许/拒绝」→ 手机拿到 30 天 Remote Cookie。匿名路由是 `POST /pairing/request`、
+`/pairing/status`、`/pairing/cancel`，`auth: 'anonymous'`，WebServer 另有 Host/Origin/
+Fetch-Metadata 检查。
+
+实测（127.0.0.1:3098，带 `Origin` 与 `Sec-Fetch-Site` 头）：
+
+```json
+{"id":"3e63cdc1-f33f-419c-be3e-74254d6db5f6","code":"RCE7WVD4",
+ "authority":"http://127.0.0.1:3098","sourceIp":"127.0.0.1",
+ "expiresInMs":300000,"secret":"…","pollIntervalMs":2000}
+```
+
+所以 `phone_link/gateway.mjs` 的配对、Cookie 签发、设备账本、只读档，都是重复实现。
+「危险动作确认」上游也有（审批行显示 sourceIp、显示完整权限警告、第一决定生效）。
+
+**结论与调整**：主路径改成「上游配对 + 桌面审批」；网关降级为备用（只读查看、或用
+`http://<lan>:3080` 快速看页面而不动设置），不再往上加功能。真机验证走后：
+web 绑 LAN 地址 → 手机打开 `http://192.168.31.160:3099/?login=qr` 或用匿名配对卡片 →
+桌面设置里批准。
+
 ## 里程碑
 
 - [x] **D1 环境**：Node 24.23.0（`/opt/homebrew/opt/node@24`）+ pnpm 11.28.5（corepack）；
