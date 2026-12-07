@@ -110,6 +110,17 @@
 - 下一步：真机走一遍上游配对（需要 Tailscale 或同 Wi-Fi + 手机会话），成功后考虑删掉网关里的
   重复部分，只留 `--status` 这类运维便利。
 
+## 2026-12-07 D7 真机配对可操作：LAN 绑定 + 探测脚本
+
+- `run.sh` 加 `DSH_PHONE_LINK_WEB_HOST`（默认 loopback，`lan` 取 `ipconfig getifaddr en0`，也可直接给地址）：
+  配对票据绑在签发它的 authority 上，loopback 申请出来的码手机用不了，所以 web 必须绑到手机能连的地址。
+- 新增 `phone_link/pair-check.mjs`：生成 id/43 字符 secret → `POST /pairing/request`（带 `origin`、`sec-fetch-site`）
+  → 打印 6 位码、过期分钟、手机地址、审批位置 → 每 2 秒 `POST /pairing/status` 直到不再是 pending。
+  实测（127.0.0.1:3097）：`code ZMM5SX88`、`expires 5 min`、`status still pending`、exit 1——申请侧真的通了。
+- 实测 LAN 绑定：`start:web --host 192.168.31.160 --port 3096` → 日志 `listening on 192.168.31.160`，
+  同机 GET `http://192.168.31.160:3096/` 回 401（= 可达、要鉴权），随后关掉临时实例。
+- 提交见当日收口条。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

@@ -47,6 +47,17 @@ node phone_link/gateway.mjs \
 - 未配对的 HTTP 请求 303 到 `/pair`；未配对的 WebSocket 直接断开。
 - 上游断了返回 502，并写一行 `upstream … failed: …`。
 
+## 真机配对（上游自带的路）
+
+```sh
+DSH_PHONE_LINK_WEB_HOST=lan ./phone_link/run.sh     # web 绑 Wi-Fi 地址
+node phone_link/pair-check.mjs --url "http://$(ipconfig getifaddr en0):3099"
+```
+
+`pair-check.mjs` 用当前的 Wi-Fi 地址申请一次配对，打出 6 位码和手机该打开的地址；
+在浏览器「设置 → 远程连接 → 配对请求」核对同一个码并允许，脚本下一次轮询就会收起。
+配对票据绑在签发它的 authority 上，loopback 申请出来的码手机用不了——所以 web 必须绑到手机能连的地址。
+
 ## 只读模式
 
 ```sh

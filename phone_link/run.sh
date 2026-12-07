@@ -29,7 +29,17 @@ done
 sleep 1
 
 echo "starting dsh web on 127.0.0.1:${web_port}"
-(cd "$repo" && pnpm run start:web -- --no-open --port "$web_port" --host 127.0.0.1 >"$web_log" 2>&1 &)
+# The web server binds one concrete address. `DSH_PHONE_LINK_WEB_HOST=lan` binds the
+# Wi-Fi address so the phone can pair directly (the pairing ticket is bound to the
+# authority it was created on, so a loopback ticket cannot be used from the phone).
+web_host="127.0.0.1"
+if [ "${DSH_PHONE_LINK_WEB_HOST:-}" = "lan" ]; then
+  web_host="$(ipconfig getifaddr en0 2>/dev/null || true)"
+  [ -z "$web_host" ] && { echo "phone_link: no Wi-Fi address on en0" >&2; exit 1; }
+else
+  [ -n "${DSH_PHONE_LINK_WEB_HOST:-}" ] && web_host="$DSH_PHONE_LINK_WEB_HOST"
+fi
+(cd "$repo" && pnpm run start:web -- --no-open --port "$web_port" --host "$web_host" >"$web_log" 2>&1 &)
 
 token=""
 for _ in $(seq 1 60); do
