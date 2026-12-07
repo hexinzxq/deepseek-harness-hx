@@ -121,6 +121,16 @@
   同机 GET `http://192.168.31.160:3096/` 回 401（= 可达、要鉴权），随后关掉临时实例。
 - 提交见当日收口条。
 
+## 2026-12-07 收口
+
+- 当天提交：`7f3ee97b` 上游已有配对 → 网关降级；`92ec16dc` LAN 绑定 + `pair-check.mjs`。
+  上午的发现改写了计划：主路径是「web 绑 LAN（或 Tailscale）→ 手机 `/?login=qr` → 桌面设置里核对码并允许」。
+- 当日验证：`POST /pairing/request` 带 `origin`/`sec-fetch-site` → `code ZMM5SX88`（5 分钟过期，pending）；
+  `--host 192.168.31.160` 起 web → `listening on 192.168.31.160`、同机 GET 401（可达、需鉴权）。
+- 环境：`gateway ok` / `upstream ok` / `devices 0` / `tailnet Logged out`（`https://login.tailscale.com/a/g630e06fab8db4208`）。
+- 明天第一件事：`DSH_PHONE_LINK_WEB_HOST=lan ./phone_link/run.sh`，再 `node phone_link/pair-check.mjs --url "http://$(ipconfig getifaddr en0):3099"`，
+  用手机打开同一地址、桌面设置里允许；成功后删掉网关里重复的配对/Cookie/设备账本，只留 `--status`。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
