@@ -28,7 +28,7 @@ for port in "$web_port" "$gw_port"; do
 done
 sleep 1
 
-echo "starting dsh web on 127.0.0.1:${web_port}"
+echo "starting dsh web (host from DSH_PHONE_LINK_WEB_HOST) on port ${web_port}"
 # The web server binds one concrete address. `DSH_PHONE_LINK_WEB_HOST=lan` binds the
 # Wi-Fi address so the phone can pair directly (the pairing ticket is bound to the
 # authority it was created on, so a loopback ticket cannot be used from the phone).
@@ -53,7 +53,7 @@ if [ -z "$token" ]; then
 fi
 
 umask 077
-printf '{"upstream":"http://127.0.0.1:%s/","token":"%s"}\n' "$web_port" "$token" >"${state}/config.json"
+printf '{"upstream":"http://%s:%s/","token":"%s"}\n' "$web_host" "$web_port" "$token" >"${state}/config.json"
 echo "token written to ${state}/config.json"
 
 echo "starting gateway on 127.0.0.1:${gw_port}"

@@ -139,6 +139,20 @@
 - 剩下唯一无法自动化的就是审批本身（owner 在设置里点允许），这是安全设计，不是缺口。
 - 提交见当日收口条。
 
+## 2026-12-08 D9 常驻 agent 绑到 Wi-Fi：手机可以直接打开
+
+- `install-agent.sh` 把 `DSH_PHONE_LINK_WEB_HOST`、`DSH_PHONE_LINK_MODE` 写进 plist 的 EnvironmentVariables，
+  重装时用 `DSH_PHONE_LINK_WEB_HOST=lan ./phone_link/install-agent.sh`；`run.sh` 把网关 upstream 指向
+  实际绑定的地址（原来写死 127.0.0.1，web 绑 LAN 后网关会连不上）。
+- 实测：`lsof` 显示 `192.168.31.160:3099 (LISTEN)`，同机 GET 回 401（可达、需鉴权）；
+  用 agent 的 token 跑 `pair-check --url http://192.168.31.160:3099 --token …` →
+  `code CGWP5YJK`、`owner http://192.168.31.160:3099/?token=…`、`status still pending`；
+  网关 `http://127.0.0.1:3080/pair` 200。
+- 结论：**常驻服务已经是手机可直接访问的形态**，剩下一步是人在页面上点允许。
+- 安全提醒：这条路是明文 HTTP + URL 里带 token，dsh 自己会打 `over plain HTTP; restrict this port to a trusted proxy or network`——
+  只在家庭网用；外连仍等 Tailscale（`https://login.tailscale.com/a/g630e06fab8db4208`）授权后走 HTTPS。
+- 提交见当日收口条。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
