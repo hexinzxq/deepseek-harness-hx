@@ -153,6 +153,16 @@
   只在家庭网用；外连仍等 Tailscale（`https://login.tailscale.com/a/g630e06fab8db4208`）授权后走 HTTPS。
 - 提交见当日收口条。
 
+## 2026-12-08 收口
+
+- 当天提交：`27c8da74` 审批地址 + LAN authority 实测、`03fe8c38` 常驻 agent 绑 Wi-Fi。
+- 今日验证：LAN 下也能签发配对码（`8C8G2YCS`/`CGWP5YJK`）；agent 现在 `192.168.31.160:3099 (LISTEN)`，`/pair` 200。
+- 待办第一件：用户在手机上打开 `http://192.168.31.160:3099/?login=qr`，在桌面 `/?token=…` 的
+  设置 → 远程连接 → 配对请求 里核对码并允许；通过后把网关里重复的配对/Cookie/设备账本删掉，只保留 `--status`。
+- 风险记一笔：现在是明文 HTTP + URL 带 token，仅限家庭 Wi-Fi；外连等 Tailscale 授权
+  （`https://login.tailscale.com/a/g630e06fab8db4208`，仍未点）。改回 loopback：
+  `./phone_link/install-agent.sh`（不带 `DSH_PHONE_LINK_WEB_HOST`）。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
