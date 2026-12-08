@@ -131,6 +131,14 @@
 - 明天第一件事：`DSH_PHONE_LINK_WEB_HOST=lan ./phone_link/run.sh`，再 `node phone_link/pair-check.mjs --url "http://$(ipconfig getifaddr en0):3099"`，
   用手机打开同一地址、桌面设置里允许；成功后删掉网关里重复的配对/Cookie/设备账本，只留 `--status`。
 
+## 2026-12-08 D8 LAN authority 下的配对申请已验证
+
+- 把 web 绑到 Wi-Fi 地址起在 3096，用同一个地址跑 `pair-check.mjs`：`code 8C8G2YCS`、`phone http://192.168.31.160:3096/?login=qr`、
+  `status still pending`——**配对票据在 LAN authority 下也签发成功**，说明手机侧整条路只差「桌面点一次允许」。
+- `pair-check.mjs` 加 `--token`：带上桌面端 token 时额外打印审批地址 `owner http://…/?token=…`；批准后打印「cookie 已签发」。
+- 剩下唯一无法自动化的就是审批本身（owner 在设置里点允许），这是安全设计，不是缺口。
+- 提交见当日收口条。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

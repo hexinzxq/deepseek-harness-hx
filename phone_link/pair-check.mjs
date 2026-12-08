@@ -10,6 +10,7 @@ const value = (name, fallback) => {
 const base = value('--url', 'http://127.0.0.1:3099').replace(/\/+$/, '')
 const origin = new URL(base).origin
 const waitMs = Number(value('--wait', '120')) * 1000
+const ownerToken = value('--token', '')
 
 async function call(path, body) {
   const response = await fetch(`${base}${path}`, {
@@ -36,6 +37,7 @@ console.log(`code      ${String(code)}`)
 console.log(`expires   ${String(Math.round(Number(expiresInMs) / 60000))} min`)
 console.log(`phone     ${base}/?login=qr`)
 console.log(`approve   在浏览器设置 → 远程连接 → 配对请求里核对 ${String(code)} 并允许`)
+if (ownerToken !== '') console.log(`owner      ${base}/?token=${ownerToken}`)
 
 const deadline = Date.now() + Math.min(waitMs, Number(expiresInMs))
 for (;;) {
@@ -44,6 +46,7 @@ for (;;) {
   const state = status.body?.status ?? `http-${String(status.status)}`
   if (state !== 'pending') {
     console.log(`status    ${String(state)}`)
+    if (state === 'completed') console.log('cookie    已签发（浏览器收到 Remote Cookie，手机可直接用）')
     process.exit(state === 'completed' ? 0 : 1)
   }
   if (Date.now() > deadline) {

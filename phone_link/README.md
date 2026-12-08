@@ -55,6 +55,7 @@ node phone_link/pair-check.mjs --url "http://$(ipconfig getifaddr en0):3099"
 ```
 
 `pair-check.mjs` 用当前的 Wi-Fi 地址申请一次配对，打出 6 位码和手机该打开的地址；
+它也能带着桌面端 token 打印审批地址（`--token <web 启动时打印的那串>`）；
 在浏览器「设置 → 远程连接 → 配对请求」核对同一个码并允许，脚本下一次轮询就会收起。
 配对票据绑在签发它的 authority 上，loopback 申请出来的码手机用不了——所以 web 必须绑到手机能连的地址。
 
