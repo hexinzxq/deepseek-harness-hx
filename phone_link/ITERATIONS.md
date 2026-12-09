@@ -171,6 +171,15 @@
   重装 agent 后回到 `192.168.31.160:3099 (LISTEN)`、同机 GET 401、config upstream 正确。
 - 为什么现在做：上游配对通过后网关就是冗余路径，留一个开关比留一段「等会儿再删」的代码靠谱；真删等手机真连上再动。
 
+## 2026-12-09 D11 手机侧可达面有了一条命令
+
+- `phone_link/check-lan.sh`：免登录的 `/ ?login=qr`、`/pairing/client.js`、`/manifest.webmanifest` 必须 200，
+  `/` 必须 401；一条命令给出四条结论。
+- 实测（`http://192.168.31.160:3099`）：200 / 200 / 200 / 401，`check-lan: phone surface ok`。
+  同时确认了 PWA 安装所需的 manifest 在未配对时就能取到，手机「加到主屏幕」不会因为 401 失败。
+- 为什么不是功能而是检查：手机那一半现在只剩人工点击，能测的都不多了；把「手机打开会看到什么」变成一条可复跑的断言，
+  以后改 `run.sh`/网关时不会悄悄把配对页挡在鉴权后面。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
