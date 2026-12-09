@@ -39,7 +39,8 @@ if [ "${DSH_PHONE_LINK_WEB_HOST:-}" = "lan" ]; then
 else
   [ -n "${DSH_PHONE_LINK_WEB_HOST:-}" ] && web_host="$DSH_PHONE_LINK_WEB_HOST"
 fi
-(cd "$repo" && pnpm run start:web -- --no-open --port "$web_port" --host "$web_host" >"$web_log" 2>&1 &)
+( cd "$repo" && exec pnpm run start:web -- --no-open --port "$web_port" --host "$web_host" >"$web_log" 2>&1 ) &
+web_pid=$!
 
 token=""
 for _ in $(seq 1 60); do
@@ -50,6 +51,15 @@ done
 if [ -z "$token" ]; then
   echo "dsh web did not print a token within 60s; see ${web_log}" >&2
   exit 1
+fi
+
+# Pairing and remote cookies belong to dsh itself; the gateway is only a
+# read-only mirror. `DSH_PHONE_LINK_GATEWAY=off` runs the web server alone.
+if [ "${DSH_PHONE_LINK_GATEWAY:-on}" = "off" ]; then
+  echo "phone  http://${web_host}:${web_port}/?login=qr"
+  echo "owner  http://${web_host}:${web_port}/?token=${token}"
+  wait "$web_pid"
+  exit 0
 fi
 
 umask 077

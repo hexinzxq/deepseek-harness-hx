@@ -163,6 +163,14 @@
   （`https://login.tailscale.com/a/g630e06fab8db4208`，仍未点）。改回 loopback：
   `./phone_link/install-agent.sh`（不带 `DSH_PHONE_LINK_WEB_HOST`）。
 
+## 2026-12-09 D10 网关可以单独关掉
+
+- `run.sh` 支持 `DSH_PHONE_LINK_GATEWAY=off`：只起 `dsh web`，顺带打印手机地址 `?login=qr` 与审批地址 `?token=…`；
+  网关只在 on 时写 `~/.dsh-phone-link/config.json`（off 写它会把常驻网关的 upstream 改成测试端口，第一次实现就踩到了）。
+- 实测：`WEB_PORT=3098 GW_PORT=3082 DSH_PHONE_LINK_GATEWAY=off ./phone_link/run.sh` → 起 web、无 3082 监听、config 未被改写；
+  重装 agent 后回到 `192.168.31.160:3099 (LISTEN)`、同机 GET 401、config upstream 正确。
+- 为什么现在做：上游配对通过后网关就是冗余路径，留一个开关比留一段「等会儿再删」的代码靠谱；真删等手机真连上再动。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
