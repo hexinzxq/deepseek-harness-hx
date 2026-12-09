@@ -180,6 +180,14 @@
 - 为什么不是功能而是检查：手机那一半现在只剩人工点击，能测的都不多了；把「手机打开会看到什么」变成一条可复跑的断言，
   以后改 `run.sh`/网关时不会悄悄把配对页挡在鉴权后面。
 
+## 2026-12-09 收口
+
+- 当天提交：`7b7dfc86` 网关可单独关、`2c1ba974` 手机可达面检查脚本。
+- 今日状态：agent 在 `192.168.31.160:3099`（LAN、只读、网关 3080 也在）；`check-lan.sh` 四条全绿。
+- 明天第一件：在新窗口先跑 `./phone_link/check-lan.sh`，再 `node phone_link/pair-check.mjs --url http://192.168.31.160:3099 --token <config 里的 token> --wait 120`
+  盯到 `status completed`（说明手机真的批了）；批了就把 agent 改成 `DSH_PHONE_LINK_GATEWAY=off` 并删掉 gateway 里的配对/Cookie/设备账本。
+- 还没批的话别再往网关上堆功能了：先只跑 `check-lan.sh`，等一次真人操作再动代码。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
