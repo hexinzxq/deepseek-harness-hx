@@ -188,6 +188,17 @@
   盯到 `status completed`（说明手机真的批了）；批了就把 agent 改成 `DSH_PHONE_LINK_GATEWAY=off` 并删掉 gateway 里的配对/Cookie/设备账本。
 - 还没批的话别再往网关上堆功能了：先只跑 `check-lan.sh`，等一次真人操作再动代码。
 
+## 2026-12-10 D12 第一次打出可下载的.app
+
+- `pnpm run package:desktop:mac:arm64:unsigned` 在本机连续踩两坑：
+  1. `clang++` 找不到 `<algorithm>`——这台机器的 CLT 只有 SDK 里的 libc++，`/Library/Developer/CommandLineTools/usr/include/c++/v1` 是缺的；
+     解法 `export CPLUS_INCLUDE_PATH=/Library/Developer/CommandLineTools/SDKs/MacOSX26.2.sdk/usr/include/c++/v1`（不需要 sudo）。
+  2. electron-builder 最后一步 ad-hoc `codesign` 报 `resource fork, Finder information, or similar detritus not allowed`——
+     原因是仓库在 `~/Documents`，iCloud（`com.apple.fileprovider.fpfs#P`）不断往文件上贴 xattr；`xattr -cr` 之后马上又被贴回。
+     解法：把 `.app` 复制到 `/tmp`（本地 APFS、不在 iCloud 里）再 `xattr -cr` + `codesign --force --deep --sign -`，`codesign --verify --deep --strict` 通过。
+- 产物：`release/DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（365M，7680 个文件，解压 1.0G）；`release/` 在 `.gitignore` 里，不进仓库。
+- 结论：这台机器可以自己出包，但**打包目录必须在 iCloud 之外**；以后要么把仓库挪出 `~/Documents`，要么加一个「prepare → 复制到 /tmp → 签名 → 回填 release」的脚本。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
