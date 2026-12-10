@@ -208,6 +208,13 @@
   `release/DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（368M），签名校验通过。
 - 位置说明：脚本暂时放 `phone_link/tools/`（这周的工作分支），它属于桌面端打包，等 `desktop_dev` 有正经活了应该挪过去。
 
+## 2026-12-10 收口
+
+- 当天提交：`dc686ce3` 记录本机打包的两个坑、`0f9a4afc` 一条命令出 zip。
+- 今日状态：`release/DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（368M）可下载；agent 仍在 `192.168.31.160:3099`，`check-lan.sh` 四条全绿。
+- 明天第一件：跑一次不带 `--from-existing` 的 `phone_link/tools/package-unsigned.sh`，确认从零构建也走得通（要下载 electron、编 native，约 10–15 分钟）。
+- 手机配对仍等用户点一次允许：`http://192.168.31.160:3099/?login=qr` + 桌面 `/?token=…`；没批之前不动网关代码。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
