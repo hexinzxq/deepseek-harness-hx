@@ -199,6 +199,15 @@
 - 产物：`release/DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（365M，7680 个文件，解压 1.0G）；`release/` 在 `.gitignore` 里，不进仓库。
 - 结论：这台机器可以自己出包，但**打包目录必须在 iCloud 之外**；以后要么把仓库挪出 `~/Documents`，要么加一个「prepare → 复制到 /tmp → 签名 → 回填 release」的脚本。
 
+## 2026-12-10 傍晚 D13 打包收成一条命令
+
+- `phone_link/tools/package-unsigned.sh`：默认整包构建；`--from-existing` 复用 `.desktop-build` 里已有的 `.app`（重签 + 压缩）。
+  内部按今天踩的两个坑处理：自动挑最新的 `MacOSX*.sdk/usr/include/c++/v1` 塞 `CPLUS_INCLUDE_PATH`；把 `.app` `ditto` 到 `/tmp` 再
+  `xattr -cr` + `codesign --force --deep --sign -` + `codesign --verify --deep --strict`，最后 `ditto` 成 zip 落 `release/`。
+- 实测 `./phone_link/tools/package-unsigned.sh --from-existing`：37.7s（复制 1.0G + 签名 + 压缩），产出
+  `release/DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（368M），签名校验通过。
+- 位置说明：脚本暂时放 `phone_link/tools/`（这周的工作分支），它属于桌面端打包，等 `desktop_dev` 有正经活了应该挪过去。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
