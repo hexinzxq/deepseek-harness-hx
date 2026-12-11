@@ -51,4 +51,7 @@ mkdir -p "$release"
 zip="${release}/${name// /-}-${version}-arm64-unsigned.zip"
 rm -f "$zip"
 ditto -c -k --sequesterRsrc --keepParent "${stage}/${name}.app" "$zip"
+for dmg in "${repo}"/apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/*.dmg; do
+  [ -f "$dmg" ] && cp "$dmg" "${release}/" && echo "package-unsigned: ${release}/$(basename "$dmg")"
+done
 echo "package-unsigned: ${zip} ($(du -h "$zip" | cut -f1))"

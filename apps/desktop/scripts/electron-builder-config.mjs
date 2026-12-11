@@ -178,7 +178,11 @@ export function createElectronBuilderConfig(
         NSMicrophoneUsageDescription: 'DeepSeek Harness uses your microphone to transcribe speech into message drafts.',
       },
       // Ad-hoc signing keeps the modified Electron executable runnable without a Developer ID.
-      identity: unsigned ? '-' : macOSSigning?.signingIdentity,
+      // Local unsigned builds skip it here: this checkout lives in iCloud-synced Documents,
+      // where the provider re-adds com.apple.fileprovider attributes between builder steps and
+      // codesign rejects them ("resource fork, Finder information, ... not allowed"). The
+      // packaging script copies the app to /tmp, clears attributes and signs it there.
+      identity: unsigned ? null : macOSSigning?.signingIdentity,
       forceCodeSigning: !unsigned,
       hardenedRuntime: true,
       entitlements: fileURLToPath(new URL('./macos-entitlements.plist', import.meta.url)),

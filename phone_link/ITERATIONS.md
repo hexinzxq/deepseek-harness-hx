@@ -215,6 +215,17 @@
 - 明天第一件：跑一次不带 `--from-existing` 的 `phone_link/tools/package-unsigned.sh`，确认从零构建也走得通（要下载 electron、编 native，约 10–15 分钟）。
 - 手机配对仍等用户点一次允许：`http://192.168.31.160:3099/?login=qr` + 桌面 `/?token=…`；没批之前不动网关代码。
 
+## 2026-12-11 D14 从零构建也通了
+
+- 先跑不带 `--from-existing` 的整包：仍然倒在 electron-builder 的 ad-hoc 签名（`resource fork, Finder information, or similar detritus not allowed`）。
+- 根因这次能定位到代码：`apps/desktop/scripts/electron-builder-config.mjs` 里 unsigned 模式给的是 `identity: '-'`，让 builder 自己 ad-hoc 签；
+  而仓库在 iCloud 里，fileprovider 在 builder 各步之间不断贴回 `com.apple.fileprovider.fpfs#P`，`codesign` 一律拒绝。
+- 改法：unsigned 时 `identity: null`（builder 跳过签名，打 `skipped macOS code signing reason=identity explicitly is set to null`），
+  签名交回本机脚本在 `/tmp` 里做——语义也更对：**unsigned 就是不由 builder 签**。
+- 结果：从零构建 → DMG → 复制到 `/tmp` → `xattr -cr` → ad-hoc 签名 → 校验 → zip，全链路 `EXIT=0`，约 8 分钟；
+  `release/` 里现在有 `DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（369M）与 `deepseek-harness-0.2.3-alpha.3-mac-arm64-unsigned.dmg`（269M，`hdiutil verify` CRC 有效）。
+- 脚本顺手也会把 DMG 一并拷到 `release/`。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
