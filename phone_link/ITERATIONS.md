@@ -226,6 +226,14 @@
   `release/` 里现在有 `DeepSeek-Harness-0.2.3-alpha.3-arm64-unsigned.zip`（369M）与 `deepseek-harness-0.2.3-alpha.3-mac-arm64-unsigned.dmg`（269M，`hdiutil verify` CRC 有效）。
 - 脚本顺手也会把 DMG 一并拷到 `release/`。
 
+## 2026-12-11 傍晚 D15 出包前先让它自己跑一下
+
+- `package-unsigned.sh` 签名校验之后加一步：用打出来的 bundle 跑 `MacOS/DeepSeek Harness --version`，拿到 `v24.22.3` 才继续压缩，
+  拿不到就 `exit 1` 不发货——被隔离或签名坏掉的 app 会在这步就死，而不是到用户机器上才闪退。
+- 实测 `--from-existing`：`bundle runs (Electron v24.22.3)` → 更新 zip（369M）与 dmg，两个都在 `release/`。
+- 补充证据：直接跑 `/tmp/dshpkg/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --version` 输出 `v24.22.3`，
+  同时有一条无害的 `codesign_util.cc:79 task_name_for_pid failure (5)`（非 Developer ID 签名的正常噪音）。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

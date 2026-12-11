@@ -47,6 +47,13 @@ xattr -cr "${stage}/${name}.app"
 codesign --force --deep --sign - "${stage}/${name}.app"
 codesign --verify --deep --strict "${stage}/${name}.app"
 
+# A quarantined or badly signed bundle dies before it prints Electron's version.
+runtime="$("${stage}/${name}.app/Contents/MacOS/${name}" --version 2>/dev/null | tail -1)"
+case "$runtime" in
+  v*) echo "package-unsigned: bundle runs (Electron ${runtime})" ;;
+  *) echo "package-unsigned: the built bundle did not run; not shipping it" >&2; exit 1 ;;
+esac
+
 mkdir -p "$release"
 zip="${release}/${name// /-}-${version}-arm64-unsigned.zip"
 rm -f "$zip"
