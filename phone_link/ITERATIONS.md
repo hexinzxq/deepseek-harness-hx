@@ -234,6 +234,14 @@
 - 补充证据：直接跑 `/tmp/dshpkg/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --version` 输出 `v24.22.3`，
   同时有一条无害的 `codesign_util.cc:79 task_name_for_pid failure (5)`（非 Developer ID 签名的正常噪音）。
 
+## 2026-12-11 收口
+
+- 当天提交：`0032ecbb` unsigned 不再由 builder 签名（从零构建打通）、`d47602ec` 出包前先跑一下 bundle。
+- 今日状态：`release/` 有 zip 369M 与 dmg 269M；agent 在 `192.168.31.160:3099`，`check-lan.sh` 四条全绿。
+- 明天第一件：切 `desktop_dev`（目前还停在 master），做「全局热键唤起」：先跟你确认默认组合键（我建议 `⌥⌘Space`），
+  再加 Config 字段 + 与内置快捷键的冲突检查 + 测试；一个窗口做不完就只留「注册/注销 + 失败文案」这一层。
+- 手机配对仍等用户点一次允许（`?login=qr` + 桌面 `?token=…`）；没批之前不动网关代码。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
