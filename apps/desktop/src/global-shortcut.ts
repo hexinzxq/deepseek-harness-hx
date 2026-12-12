@@ -34,6 +34,7 @@ export function installGlobalShortcut(
       return () => undefined
     }
     owned = accelerator
+    report(`global shortcut ${accelerator} registered`)
   } catch (error: unknown) {
     report(`global shortcut ${accelerator} is not a valid accelerator: ${error instanceof Error ? error.message : String(error)}`)
     return () => undefined

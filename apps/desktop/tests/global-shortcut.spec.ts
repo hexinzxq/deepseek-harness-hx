@@ -17,10 +17,12 @@ it('defaults to the documented combination and turns off on an empty override', 
   expect(resolveGlobalShortcut({ DSH_DESKTOP_GLOBAL_SHORTCUT: ' Control+Shift+D ' })).toBe('Control+Shift+D')
 })
 
-it('registers the summon key and releases it with the returned disposer', () => {
+it('registers the summon key, says so, and releases it with the returned disposer', () => {
   const focus = vi.fn()
-  const release = installGlobalShortcut('Alt+Command+Space', focus)
+  const report = vi.fn()
+  const release = installGlobalShortcut('Alt+Command+Space', focus, report)
   expect(shortcuts.register).toHaveBeenCalledWith('Alt+Command+Space', focus)
+  expect(report).toHaveBeenCalledWith('global shortcut Alt+Command+Space registered')
   release()
   expect(shortcuts.unregister).toHaveBeenCalledWith('Alt+Command+Space')
 })
