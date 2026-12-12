@@ -1,0 +1,41 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const shortcuts = vi.hoisted(() => ({ register: vi.fn(() => true), unregister: vi.fn() }))
+vi.mock('electron', () => ({ globalShortcut: shortcuts }))
+
+const { DEFAULT_GLOBAL_SHORTCUT, installGlobalShortcut, resolveGlobalShortcut } =
+  await import('../src/global-shortcut.ts')
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  shortcuts.register.mockReturnValue(true)
+})
+
+it('defaults to the documented combination and turns off on an empty override', () => {
+  expect(resolveGlobalShortcut({})).toBe(DEFAULT_GLOBAL_SHORTCUT)
+  expect(resolveGlobalShortcut({ DSH_DESKTOP_GLOBAL_SHORTCUT: '  ' })).toBeUndefined()
+  expect(resolveGlobalShortcut({ DSH_DESKTOP_GLOBAL_SHORTCUT: ' Control+Shift+D ' })).toBe('Control+Shift+D')
+})
+
+it('registers the summon key and releases it with the returned disposer', () => {
+  const focus = vi.fn()
+  const release = installGlobalShortcut('Alt+Command+Space', focus)
+  expect(shortcuts.register).toHaveBeenCalledWith('Alt+Command+Space', focus)
+  release()
+  expect(shortcuts.unregister).toHaveBeenCalledWith('Alt+Command+Space')
+})
+
+it('says so when another application already owns the combination', () => {
+  shortcuts.register.mockReturnValueOnce(false)
+  const report = vi.fn()
+  const release = installGlobalShortcut('Alt+Command+Space', vi.fn(), report)
+  expect(report).toHaveBeenCalledWith(expect.stringContaining('already taken'))
+  release()
+  expect(shortcuts.unregister).not.toHaveBeenCalled()
+})
+
+it('does nothing when the feature is off', () => {
+  const release = installGlobalShortcut(undefined, vi.fn())
+  expect(shortcuts.register).not.toHaveBeenCalled()
+  release()
+})

@@ -68,6 +68,7 @@ import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.t
 import { readDesktopRuntime } from './runtime-tree.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
+import { installGlobalShortcut, resolveGlobalShortcut } from './global-shortcut.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
@@ -1569,6 +1570,11 @@ async function main(): Promise<void> {
     window.show()
     window.focus()
   }
+
+  // One system-wide key brings the window forward while another application has focus.
+  const releaseGlobalShortcut = installGlobalShortcut(
+    resolveGlobalShortcut(process.env), focusPrimaryWindow, (message) => { console.error(message) })
+  app.on('will-quit', () => { releaseGlobalShortcut() })
 
   if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
   app.on('open-url', (event, url) => {
