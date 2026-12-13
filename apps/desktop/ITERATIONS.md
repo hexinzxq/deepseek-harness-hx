@@ -13,6 +13,14 @@
 - 没做成：真机启动验证。`DSH_DESKTOP_PRIMARY_RUNTIME_DIR=… pnpm --filter @deepseek-ai/dsh-desktop run start`
   卡在 `Downloading Electron binary...`（网络），已中止。
 
+## 2026-12-13 试跑 dev desktop
+
+- 起不来的真原因不是 Electron 装坏了：shell 里带着 `ELECTRON_RUN_AS_NODE=1`，Electron 于是当 Node 跑，
+  对 `--user-data-dir` 报 `bad option`。启动要 `env -u ELECTRON_RUN_AS_NODE …`。
+- `start` 走的是 `--skip-build` + 已构建的 `lib/`：改源码后必须先 `pnpm run build:artifacts`，
+  否则日志里看不到任何新行（这就是「注册成功也没日志」的真相）。
+- 平台默认值：`Alt+Command` 在 macOS 之外不解析，非 darwin 默认改 `Control+Alt+Space`（测试覆盖三个平台）。
+
 ## 明天第一件事
 
 1. 先解决 Electron 二进制：直接复用打包产物里的 `Contents/Resources/runtime` 或等下载完；

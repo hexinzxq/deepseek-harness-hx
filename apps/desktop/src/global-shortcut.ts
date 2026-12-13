@@ -4,14 +4,20 @@ import { globalShortcut } from 'electron'
 /** Free on a stock macOS keyboard, and unused by the application's own bindings. */
 export const DEFAULT_GLOBAL_SHORTCUT = 'Alt+Command+Space'
 
+/** `Alt+Command` does not parse outside macOS, so other platforms get their own pair. */
+export const DEFAULT_GLOBAL_SHORTCUT_OTHER = 'Control+Alt+Space'
+
 /**
  * Read the configured accelerator.
  * @param environment - process environment carrying the override.
+ * @param platform - `process.platform` of the running desktop; picks the platform default.
  * @returns the accelerator to register, or undefined when the feature is off.
  */
-export function resolveGlobalShortcut(environment: NodeJS.ProcessEnv): string | undefined {
+export function resolveGlobalShortcut(
+  environment: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform,
+): string | undefined {
   const configured = environment.DSH_DESKTOP_GLOBAL_SHORTCUT
-  if (configured === undefined) return DEFAULT_GLOBAL_SHORTCUT
+  if (configured === undefined) return platform === 'darwin' ? DEFAULT_GLOBAL_SHORTCUT : DEFAULT_GLOBAL_SHORTCUT_OTHER
   const trimmed = configured.trim()
   return trimmed === '' ? undefined : trimmed
 }
