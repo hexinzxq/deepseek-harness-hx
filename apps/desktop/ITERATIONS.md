@@ -21,8 +21,18 @@
   否则日志里看不到任何新行（这就是「注册成功也没日志」的真相）。
 - 平台默认值：`Alt+Command` 在 macOS 之外不解析，非 darwin 默认改 `Control+Alt+Space`（测试覆盖三个平台）。
 
+## 2026-12-13 傍晚 真机日志确认
+
+- `env -u ELECTRON_RUN_AS_NODE … pnpm --filter @deepseek-ai/dsh-desktop run start`：45 秒后日志出现
+  `global shortcut Alt+Command+Space registered`——注册这条链路真机通了（只要先 `pnpm run build:artifacts`）。
+- 但**按 `⌥⌘Space` 没把窗口叫出来**：`System Events` 里那个进程是 `Electron`、窗口数 0，
+  且日志有 `initial Session restoration failed: agent-preset/not-found: Unknown agent preset: ops-ptc`——
+  dev app 用的是 `DSH_HOME=/Users/xin/.dsh`（宿主 profile 里有 `ops-ptc`，这份 checkout 里没有），
+  所以它根本没建出窗口，热键注册成功也无窗可唤。
+
 ## 明天第一件事
 
-1. 先解决 Electron 二进制：直接复用打包产物里的 `Contents/Resources/runtime` 或等下载完；
-2. 用 `DSH_DESKTOP_GLOBAL_SHORTCUT='Alt+Command+Space'` 起一次 dev desktop，在日志里确认 `global shortcut … registered`；
+1. 用**独立的** `DSH_HOME`（例如 `apps/desktop/.desktop-dev/dsh-home`）起 dev desktop，别再借用宿主的 `~/.dsh`：
+   宿主 profile 里有 `ops-ptc` 预设、这份 checkout 没有，session 恢复直接失败 → 窗口不出现。
+2. 窗口出来后再按一次 `⌥⌘Space`，确认「隐藏/非前台时能唤回」，并把这一步写进记录。
 3. 之后才谈「组合键进 Host 设置项」，并同步处理与内置快捷键的冲突提示。
