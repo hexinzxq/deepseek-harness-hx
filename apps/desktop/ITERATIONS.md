@@ -40,8 +40,14 @@
   先 `xattr -cr node_modules/.pnpm/electron@*/node_modules/electron/dist` 与 `.desktop-build/development` 再起就好了——iCloud 会异步贴回来，属于要反复清的那种。
 - 没能自动按键验证：`osascript` 投递 `⌥⌘Space` 没有事件（本机没给终端辅助功能权限），前端没被引到前面。
 
+## 2026-12-14 傍晚 dev-desktop.sh
+
+- 新增 `apps/desktop/scripts/dev-desktop.sh`：清 Electron dist 与 `.desktop-build/development` 的 iCloud xattr、
+  `DSH_HOME=.desktop-dev/desk-home`、`env -u ELECTRON_RUN_AS_NODE`、按架构找 primary-runtime、`--build` 可先跑 `build:artifacts`；
+  codesign 被 iCloud 贴 xattr 打断时自动重试 3 次。
+- 实测 `./apps/desktop/scripts/dev-desktop.sh`：一次起，日志出现 `global shortcut Alt+Command+Space registered`（重试未触发）。
+
 ## 明天第一件事
 
 1. 手动按一次 `⌥⌘Space`（脚本投递不了），确认「非前台时能唤回」；若看不到反应，先在 `focusPrimaryWindow` 加一行日志再试。
-2. 把这个 dev 启动流程收成脚本（清 xattr + 独立 DSH_HOME + 起服务），放到 `apps/desktop/scripts/dev-desktop.sh`，省得每次手敲。
-3. 之后才谈「组合键进 Host 设置项」，并同步处理与内置快捷键的冲突提示。
+2. 之后才谈「组合键进 Host 设置项」，并同步处理与内置快捷键的冲突提示。
