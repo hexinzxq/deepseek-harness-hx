@@ -30,9 +30,18 @@
   dev app 用的是 `DSH_HOME=/Users/xin/.dsh`（宿主 profile 里有 `ops-ptc`，这份 checkout 里没有），
   所以它根本没建出窗口，热键注册成功也无窗可唤。
 
+## 2026-12-14 午间 独立 home 起 dev desktop
+
+- 换 `DSH_HOME=apps/desktop/.desktop-dev/desk-home` 起（`development-state.ts` 里 `environment[DSH_HOME_ENV]` 优先），
+  `ops-ptc` 的坑就没了：日志出现 `global shortcut Alt+Command+Space registered`，随后 `dsh web: http://127.0.0.1:…?token=…`。
+- 窗口确实起来了：CDP 里 `dsh-app://app/` 页面 `visibilityState=visible`、`innerWidth=1280, innerHeight=820`
+  （`System Events` 报 0 windows 是它的 AX 视角，不可信）。
+- 又一个 iCloud 坑：`Harness Dev.app` 复制后 `codesign` 报 `resource fork, Finder information, or similar detritus not allowed`。
+  先 `xattr -cr node_modules/.pnpm/electron@*/node_modules/electron/dist` 与 `.desktop-build/development` 再起就好了——iCloud 会异步贴回来，属于要反复清的那种。
+- 没能自动按键验证：`osascript` 投递 `⌥⌘Space` 没有事件（本机没给终端辅助功能权限），前端没被引到前面。
+
 ## 明天第一件事
 
-1. 用**独立的** `DSH_HOME`（例如 `apps/desktop/.desktop-dev/dsh-home`）起 dev desktop，别再借用宿主的 `~/.dsh`：
-   宿主 profile 里有 `ops-ptc` 预设、这份 checkout 没有，session 恢复直接失败 → 窗口不出现。
-2. 窗口出来后再按一次 `⌥⌘Space`，确认「隐藏/非前台时能唤回」，并把这一步写进记录。
+1. 手动按一次 `⌥⌘Space`（脚本投递不了），确认「非前台时能唤回」；若看不到反应，先在 `focusPrimaryWindow` 加一行日志再试。
+2. 把这个 dev 启动流程收成脚本（清 xattr + 独立 DSH_HOME + 起服务），放到 `apps/desktop/scripts/dev-desktop.sh`，省得每次手敲。
 3. 之后才谈「组合键进 Host 设置项」，并同步处理与内置快捷键的冲突提示。
