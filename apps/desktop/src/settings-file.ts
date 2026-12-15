@@ -15,6 +15,7 @@ const preferencesSchema = z.object({
 const documentSchema = z.looseObject({
   version: z.literal(DESKTOP_SETTINGS_VERSION).optional(),
   updates: z.looseObject({}).optional(),
+  globalShortcut: z.string().optional(),
 })
 
 /** Known field values before consumers supply defaults for absent fields. */
@@ -94,6 +95,26 @@ export function isDesktopUpdateChannel(value: unknown): value is DesktopUpdatePr
  */
 function desktopSettingsPath(userData: string): string {
   return join(userData, 'desktop', 'settings.json')
+}
+
+/** Root-level `globalShortcut` preference from the shared desktop settings document. */
+export type GlobalShortcutPreference =
+  | { kind: 'absent' }
+  | { kind: 'value'; value: string }
+  | { kind: 'invalid' }
+
+/**
+ * Read the stored summon-key preference. A missing document means the default applies;
+ * an unreadable or malformed document is reported as invalid so the caller can say so.
+ * @param userData - Electron userData, independent of Host and DSH_HOME.
+ * @returns the stored accelerator, absence, or an invalid-document marker; never creates the file.
+ */
+export async function readGlobalShortcutPreference(userData: string): Promise<GlobalShortcutPreference> {
+  const result = await new DesktopSettingsFile(userData).read()
+  if (result.kind === 'missing') return { kind: 'absent' }
+  if (result.kind === 'error') return { kind: 'invalid' }
+  const value = result.document.globalShortcut
+  return value === undefined ? { kind: 'absent' } : { kind: 'value', value }
 }
 
 /** File operations do not watch, cache, choose defaults or apply runtime preferences. */

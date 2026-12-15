@@ -4,7 +4,7 @@ import * as atomic from '@deepseek-ai/dsh-atomic-write'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import { DESKTOP_SETTINGS_VERSION, DesktopSettingsFile, isDesktopUpdateChannel } from '../src/settings-file.ts'
+import { DESKTOP_SETTINGS_VERSION, DesktopSettingsFile, isDesktopUpdateChannel, readGlobalShortcutPreference } from '../src/settings-file.ts'
 import { readDesktopSettings } from '../src/settings.ts'
 import { DesktopUpdateSettings } from '../src/update-settings.ts'
 
@@ -287,4 +287,15 @@ it.each([false, true])('leaves an uncertain write for explicit recovery, committ
   expect(await settings.load()).toEqual({
     kind: 'ready', channel: committed ? 'stable' : 'nightly', unlocked: true, configVersion: '1',
   })
+})
+
+it('reads a stored summon-key preference and treats a missing document as absent', async () => {
+  const { root } = await fixture()
+  expect(await readGlobalShortcutPreference(root)).toEqual({ kind: 'absent' })
+  const { root: withKey } = await fixture(JSON.stringify({ globalShortcut: 'Control+Shift+KeyK' }))
+  expect(await readGlobalShortcutPreference(withKey)).toEqual({ kind: 'value', value: 'Control+Shift+KeyK' })
+  const { root: broken } = await fixture('{')
+  expect(await readGlobalShortcutPreference(broken)).toEqual({ kind: 'invalid' })
+  const { root: wrongType } = await fixture(JSON.stringify({ globalShortcut: 7 }))
+  expect(await readGlobalShortcutPreference(wrongType)).toEqual({ kind: 'invalid' })
 })

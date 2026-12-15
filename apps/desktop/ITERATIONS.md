@@ -55,7 +55,15 @@
   `installGlobalShortcut` 注册的回调就是 `focusPrimaryWindow`（同一个函数），所以「隐藏 → 唤回」这段路已实测；
   只剩「真按下 `⌥⌘Space`」这一环投递（`osascript` 无辅助功能权限，发不出按键）没验。
 
+## 2026-12-15 傍晚 组合键可从桌面 settings 文件读
+
+- `settings-file.ts`：`documentSchema` 加顶层 `globalShortcut: string`，新增 `readGlobalShortcutPreference(userData)`（缺失→absent、读坏/类型不对→invalid）；
+  `global-shortcut.ts` 的 `resolveGlobalShortcut(env, platform, preference)` 优先级 `DSH_DESKTOP_GLOBAL_SHORTCUT` > 设置值 > 平台默认，空串=关；
+  `main.ts` 在注册前 `await readGlobalShortcutPreference(app.getPath('userData'))`，invalid 时打一行并退回默认。
+- 实测：`<userData>/desktop/settings.json` 写 `{"globalShortcut":"Control+Alt+K"}`，起 dev 后日志 `global shortcut Control+Alt+K registered`；清掉文件后回到默认。
+- 测试：global-shortcut 5 条、settings-file 36 条全过（含新增的读取用例与优先级用例）。
+
 ## 明天第一件事
 
-1. 手动按一次 `⌥⌘Space`（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前。
-2. 之后把组合键搬进 Host 设置项，并处理与内置快捷键的冲突提示。
+1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前。
+2. 设置页加「唤起键」一行（当前只认 settings.json 手改），并处理与内置快捷键的冲突提示。
