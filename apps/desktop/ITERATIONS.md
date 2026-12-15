@@ -47,7 +47,15 @@
   codesign 被 iCloud 贴 xattr 打断时自动重试 3 次。
 - 实测 `./apps/desktop/scripts/dev-desktop.sh`：一次起，日志出现 `global shortcut Alt+Command+Space registered`（重试未触发）。
 
+## 2026-12-15 午间 用主进程 inspector 验热键链路
+
+- 起 dev 后挂 `127.0.0.1:9229`（node inspector）在主进程里 `createRequire(… )('electron')`：
+  `globalShortcut.isRegistered('Alt+Command+Space')` → **true**；窗口两个：主窗口 600×700 visible，另一个 1280×820 隐藏（不是主窗口）。
+- 把主窗口 `w.hide()` 后触发既有唤起路径 `open "dsh://open"`：主窗口 `visible` 从 false 变回 true。
+  `installGlobalShortcut` 注册的回调就是 `focusPrimaryWindow`（同一个函数），所以「隐藏 → 唤回」这段路已实测；
+  只剩「真按下 `⌥⌘Space`」这一环投递（`osascript` 无辅助功能权限，发不出按键）没验。
+
 ## 明天第一件事
 
-1. 手动按一次 `⌥⌘Space`（脚本投递不了），确认「非前台时能唤回」；若看不到反应，先在 `focusPrimaryWindow` 加一行日志再试。
-2. 之后才谈「组合键进 Host 设置项」，并同步处理与内置快捷键的冲突提示。
+1. 手动按一次 `⌥⌘Space`（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前。
+2. 之后把组合键搬进 Host 设置项，并处理与内置快捷键的冲突提示。
