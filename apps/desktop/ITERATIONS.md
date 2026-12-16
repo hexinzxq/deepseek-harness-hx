@@ -71,7 +71,15 @@
 - 测试：`global-shortcut.spec` 4 条、`settings-file.spec` 37 条全过；`pnpm run typecheck` 5 gates 通过。
 - 页面还没有这一行——前端 `ui-settings-general` 只挂了 `DesktopChannelRow`，下一窗实现。
 
+## 2026-12-16 傍晚 唤起键的设置页那一行
+
+- `packages/client/ui-settings-general`：`types.ts` 新增 `DesktopGlobalShortcutBridge` / `DesktopGlobalShortcutChange`（apps/desktop `ipc.ts` 改为从这里 re-export，不再重复声明）；
+  新组件 `SummonKeyRow.tsx` + `SummonKeyRow.module.css`：读当前键、点按钮进入录制（`keydown` 捕获，忽略单独修饰键，Esc 取消，必须带修饰键或 F 键），把按键翻成 Electron accelerator（`Control+Alt+K` / macOS 上 `Command`、其他 `Super`），失败按 `taken / invalid / write` 在下边打一行；旁边「关闭」调 `set(null)`；
+  `index.ts` 在 `carrier.globalShortcut` 存在时注册到 `settings.general.group.interaction.item`（「通用设置 → 交互与快捷键」），网页端没有桥就不显示；八种语言的 `desktop.summon.*` 文案写进 `locales.ts`。
+- 实测（dev app 9222 CDP）：点菜单「设置」→ 通用 → 交互与快捷键能看到「唤起窗口的快捷键」与当前 `Alt+Command+Space`；点按钮后按 Control+Alt+K → 按钮变 `Control+Alt+K`、主进程日志 `global shortcut Control+Alt+K registered`、`settings.json` 写入 `globalShortcut`。
+- 门禁：`pnpm run typecheck` 5 gates 通过、`verify-client-ui-i18n`（1510 files）通过、`verify-css-selectors` OK。
+
 ## 明天第一件事
 
-1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前。
-2. 设置页加「唤起键」一行（当前只认 settings.json 手改），并处理与内置快捷键的冲突提示。
+1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前；换成自己的组合键后同样按一次。
+2. 冲突提示现在只有设置行里那行红字；要不要在启动时弹系统通知看用户意见。

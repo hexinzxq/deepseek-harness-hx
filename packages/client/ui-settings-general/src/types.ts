@@ -72,3 +72,24 @@ export interface DesktopChannelBridge {
    */
   subscribe(listener: (state: DesktopChannelState) => void): () => void
 }
+
+/** Outcome of changing the shell summon keystroke from settings. */
+export type DesktopGlobalShortcutChange =
+  | { readonly kind: 'applied'; readonly accelerator: string | null }
+  | { readonly kind: 'failed'; readonly reason: 'taken' | 'invalid' | 'write' }
+
+/** Shell-owned system-wide summon keystroke; registration stays in Electron. */
+export interface DesktopGlobalShortcutBridge {
+  /** @returns the active accelerator, or null when no summon key is registered. */
+  get(): Promise<string | null>
+  /**
+   * @param accelerator - Electron accelerator, or null/empty to turn the summon key off.
+   * @returns Whether the registration took effect.
+   */
+  set(accelerator: string | null): Promise<DesktopGlobalShortcutChange>
+  /**
+   * @param listener - Receives the active accelerator, or null when off.
+   * @returns Removes this window's subscription.
+   */
+  subscribe(listener: (accelerator: string | null) => void): () => void
+}

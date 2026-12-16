@@ -3,6 +3,14 @@
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
   'desktop.channel.title': '更新渠道',
+  'desktop.summon.title': '唤起窗口的快捷键',
+  'desktop.summon.description': '系统级快捷键：在其他应用里也能把窗口叫到最前。点按钮后按下组合键，Esc 取消。',
+  'desktop.summon.unset': '未启用',
+  'desktop.summon.recording': '按下组合键…',
+  'desktop.summon.clear': '关闭',
+  'desktop.summon.failed.taken': '这个组合键已被其他应用占用，没有生效。',
+  'desktop.summon.failed.invalid': '这个组合键无法注册，换一个试试。',
+  'desktop.summon.failed.write': '快捷键已生效，但没能写入设置文件。',
   'desktop.channel.description': '正式版适合日常使用；开发版可提前体验新功能，但可能不稳定。',
   'desktop.channel.stable': '正式版',
   'desktop.channel.nightly': '开发版',
@@ -85,6 +93,14 @@ export type SettingsKey = keyof typeof zh
 /** English dictionary, checked complete against the zh key set. */
 export const en = {
   'desktop.channel.title': 'Update channel',
+  'desktop.summon.title': 'Summon shortcut',
+  'desktop.summon.description': 'A system-wide shortcut that brings the window forward from other applications. Click, then press the combination; Esc cancels.',
+  'desktop.summon.unset': 'Off',
+  'desktop.summon.recording': 'Press the combination…',
+  'desktop.summon.clear': 'Turn off',
+  'desktop.summon.failed.taken': 'Another application already uses this combination, so it did not apply.',
+  'desktop.summon.failed.invalid': 'This combination cannot be registered; try another.',
+  'desktop.summon.failed.write': 'The shortcut is active, but the settings file could not be saved.',
   'desktop.channel.description': 'Stable is suitable for everyday use. Development offers early access to new features but may be unstable.',
   'desktop.channel.stable': 'Stable',
   'desktop.channel.nightly': 'Development',
@@ -164,6 +180,14 @@ export const en = {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   'desktop.channel.title': '更新チャンネル',
+  'desktop.summon.title': 'ウィンドウ呼び出しのショートカット',
+  'desktop.summon.description': 'システム全体で有効なショートカットです。他のアプリからでもウィンドウを最前面に出せます。ボタンを押して組み合わせを押してください。Esc でキャンセルします。',
+  'desktop.summon.unset': 'オフ',
+  'desktop.summon.recording': '組み合わせを押してください…',
+  'desktop.summon.clear': 'オフにする',
+  'desktop.summon.failed.taken': 'この組み合わせは他のアプリが使っているため、適用されませんでした。',
+  'desktop.summon.failed.invalid': 'この組み合わせは登録できません。別の組み合わせを試してください。',
+  'desktop.summon.failed.write': 'ショートカットは有効になりましたが、設定ファイルを保存できませんでした。',
   'desktop.channel.description': '安定版は日常的な使用に適しています。開発版では新機能をいち早く試せますが、不安定な場合があります。',
   'desktop.channel.stable': '安定版',
   'desktop.channel.nightly': '開発版',
@@ -243,6 +267,14 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   'desktop.channel.title': 'Canal de actualizaciones',
+  'desktop.summon.title': 'Atajo para traer la ventana',
+  'desktop.summon.description': 'Un atajo del sistema que trae la ventana al frente desde otras aplicaciones. Haz clic y pulsa la combinación; Esc cancela.',
+  'desktop.summon.unset': 'Desactivado',
+  'desktop.summon.recording': 'Pulsa la combinación…',
+  'desktop.summon.clear': 'Desactivar',
+  'desktop.summon.failed.taken': 'Otra aplicación ya usa esta combinación, por lo que no se aplicó.',
+  'desktop.summon.failed.invalid': 'Esta combinación no se puede registrar; prueba otra.',
+  'desktop.summon.failed.write': 'El atajo está activo, pero no se pudo guardar el archivo de ajustes.',
   'desktop.channel.description': 'Estable es adecuado para el uso diario. Desarrollo permite probar nuevas funciones antes, pero puede ser inestable.',
   'desktop.channel.stable': 'Estable',
   'desktop.channel.nightly': 'Desarrollo',
@@ -322,6 +354,14 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   'desktop.channel.title': 'Canal de mise à jour',
+  'desktop.summon.title': 'Raccourci d’appel de la fenêtre',
+  'desktop.summon.description': 'Un raccourci système qui ramène la fenêtre au premier plan depuis d’autres applications. Cliquez puis appuyez sur la combinaison ; Échap annule.',
+  'desktop.summon.unset': 'Désactivé',
+  'desktop.summon.recording': 'Appuyez sur la combinaison…',
+  'desktop.summon.clear': 'Désactiver',
+  'desktop.summon.failed.taken': 'Une autre application utilise déjà cette combinaison ; elle n’a pas été appliquée.',
+  'desktop.summon.failed.invalid': 'Cette combinaison ne peut pas être enregistrée ; essayez-en une autre.',
+  'desktop.summon.failed.write': 'Le raccourci est actif, mais le fichier de réglages n’a pas pu être enregistré.',
   'desktop.channel.description': 'Stable convient à un usage quotidien. Développement permet de découvrir les nouveautés en avance, mais peut être instable.',
   'desktop.channel.stable': 'Stable',
   'desktop.channel.nightly': 'Développement',
@@ -401,6 +441,14 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   'desktop.channel.title': 'Update-Kanal',
+  'desktop.summon.title': 'Fenster-Tastenkürzel',
+  'desktop.summon.description': 'Ein systemweites Kürzel, das das Fenster aus anderen Anwendungen nach vorn holt. Klicken und die Kombination drücken; Esc bricht ab.',
+  'desktop.summon.unset': 'Aus',
+  'desktop.summon.recording': 'Kombination drücken…',
+  'desktop.summon.clear': 'Ausschalten',
+  'desktop.summon.failed.taken': 'Eine andere Anwendung nutzt diese Kombination bereits, daher wurde sie nicht übernommen.',
+  'desktop.summon.failed.invalid': 'Diese Kombination kann nicht registriert werden; versuche eine andere.',
+  'desktop.summon.failed.write': 'Das Kürzel ist aktiv, aber die Einstellungsdatei konnte nicht gespeichert werden.',
   'desktop.channel.description': 'Stabil eignet sich für den Alltag. Entwicklung bietet frühzeitigen Zugang zu neuen Funktionen, kann aber instabil sein.',
   'desktop.channel.stable': 'Stabil',
   'desktop.channel.nightly': 'Entwicklung',
@@ -480,6 +528,14 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   'desktop.channel.title': 'Канал обновлений',
+  'desktop.summon.title': 'Сочетание для вызова окна',
+  'desktop.summon.description': 'Системное сочетание: возвращает окно на передний план из других приложений. Нажмите кнопку и введите сочетание; Esc отменяет.',
+  'desktop.summon.unset': 'Выключено',
+  'desktop.summon.recording': 'Нажмите сочетание…',
+  'desktop.summon.clear': 'Выключить',
+  'desktop.summon.failed.taken': 'Это сочетание уже занято другим приложением и не применено.',
+  'desktop.summon.failed.invalid': 'Это сочетание нельзя зарегистрировать; попробуйте другое.',
+  'desktop.summon.failed.write': 'Сочетание работает, но не удалось сохранить файл настроек.',
   'desktop.channel.description': 'Стабильный канал подходит для повседневного использования. Канал разработки позволяет раньше попробовать новые функции, но может быть нестабильным.',
   'desktop.channel.stable': 'Стабильный',
   'desktop.channel.nightly': 'Разработка',
@@ -559,6 +615,14 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   'desktop.channel.title': 'Canal de atualização',
+  'desktop.summon.title': 'Atalho para chamar a janela',
+  'desktop.summon.description': 'Um atalho do sistema que traz a janela para frente a partir de outros aplicativos. Clique e pressione a combinação; Esc cancela.',
+  'desktop.summon.unset': 'Desativado',
+  'desktop.summon.recording': 'Pressione a combinação…',
+  'desktop.summon.clear': 'Desativar',
+  'desktop.summon.failed.taken': 'Outro aplicativo já usa esta combinação, então ela não foi aplicada.',
+  'desktop.summon.failed.invalid': 'Esta combinação não pode ser registrada; tente outra.',
+  'desktop.summon.failed.write': 'O atalho está ativo, mas o arquivo de configurações não pôde ser salvo.',
   'desktop.channel.description': 'Estável é adequado para o uso diário. Desenvolvimento oferece acesso antecipado a novos recursos, mas pode ser instável.',
   'desktop.channel.stable': 'Estável',
   'desktop.channel.nightly': 'Desenvolvimento',

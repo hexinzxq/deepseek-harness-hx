@@ -2,7 +2,8 @@ import type { DesktopFileActions } from '@deepseek-ai/dsh-client-ui-file-actions
 /** Typed preload operations exposed only by the Electron shell. */
 
 export type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
-import type { DesktopChannelBridge, DesktopChannelState } from '@deepseek-ai/dsh-client-ui-settings-general/types'
+import type { DesktopChannelBridge, DesktopChannelState, DesktopGlobalShortcutBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
+export type { DesktopGlobalShortcutChange, DesktopGlobalShortcutBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
@@ -97,29 +98,6 @@ export interface DesktopUpdatePresentation {
 }
 
 /** Product documents cannot supply update versions, package URLs, or installation authorization. */
-/** Result of changing the system-wide summon keystroke from the page. */
-export type DesktopGlobalShortcutChange =
-  | { readonly kind: 'applied'; readonly accelerator: string | null }
-  | { readonly kind: 'failed'; readonly reason: 'taken' | 'invalid' | 'write' }
-
-/** Shell-owned summon keystroke; the page never registers an accelerator itself. */
-export interface DesktopGlobalShortcutBridge {
-  /** @returns the active accelerator, or null when no summon key is registered. */
-  get(): Promise<string | null>
-  /**
-   * Register and store a new accelerator; empty or null turns the summon key off.
-   * @param accelerator - Electron accelerator, or null/empty to turn it off.
-   * @returns whether the registration took effect.
-   */
-  set(accelerator: string | null): Promise<DesktopGlobalShortcutChange>
-  /**
-   * Observe changes made through the bridge.
-   * @param listener - Receives the active accelerator, or null when off.
-   * @returns unsubscribe.
-   */
-  subscribe(listener: (accelerator: string | null) => void): () => void
-}
-
 export interface DshDesktopProductApi {
   readonly fileActions: DesktopFileActions
   readonly protocolVersion: 1
