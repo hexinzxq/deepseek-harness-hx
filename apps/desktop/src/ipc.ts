@@ -36,6 +36,9 @@ export const DESKTOP_IPC = {
   localeBootstrap: 'dsh-desktop:locale-bootstrap',
   localeChanged: 'dsh-desktop:locale-changed',
   updatesChannelGet: 'dsh-desktop:updates-channel-get',
+  globalShortcutGet: 'dsh-desktop:global-shortcut-get',
+  globalShortcutSet: 'dsh-desktop:global-shortcut-set',
+  globalShortcutChanged: 'dsh-desktop:global-shortcut-changed',
   updatesChannelSet: 'dsh-desktop:updates-channel-set',
   updatesChannelChanged: 'dsh-desktop:updates-channel-changed',
   updatesStatus: 'dsh-desktop:updates-status',
@@ -94,6 +97,29 @@ export interface DesktopUpdatePresentation {
 }
 
 /** Product documents cannot supply update versions, package URLs, or installation authorization. */
+/** Result of changing the system-wide summon keystroke from the page. */
+export type DesktopGlobalShortcutChange =
+  | { readonly kind: 'applied'; readonly accelerator: string | null }
+  | { readonly kind: 'failed'; readonly reason: 'taken' | 'invalid' | 'write' }
+
+/** Shell-owned summon keystroke; the page never registers an accelerator itself. */
+export interface DesktopGlobalShortcutBridge {
+  /** @returns the active accelerator, or null when no summon key is registered. */
+  get(): Promise<string | null>
+  /**
+   * Register and store a new accelerator; empty or null turns the summon key off.
+   * @param accelerator - Electron accelerator, or null/empty to turn it off.
+   * @returns whether the registration took effect.
+   */
+  set(accelerator: string | null): Promise<DesktopGlobalShortcutChange>
+  /**
+   * Observe changes made through the bridge.
+   * @param listener - Receives the active accelerator, or null when off.
+   * @returns unsubscribe.
+   */
+  subscribe(listener: (accelerator: string | null) => void): () => void
+}
+
 export interface DshDesktopProductApi {
   readonly fileActions: DesktopFileActions
   readonly protocolVersion: 1
@@ -111,6 +137,7 @@ export interface DshDesktopProductApi {
    * forwarding consumes it for the document's whole life, so plugins use frame forwarding instead.
    */
   readonly textures: SharedTextureClientExport
+  readonly globalShortcut: DesktopGlobalShortcutBridge
   readonly updates: {
     readonly channels: DesktopChannelBridge
     status(): Promise<DesktopUpdatePresentation>

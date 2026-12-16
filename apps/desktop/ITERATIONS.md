@@ -63,6 +63,14 @@
 - 实测：`<userData>/desktop/settings.json` 写 `{"globalShortcut":"Control+Alt+K"}`，起 dev 后日志 `global shortcut Control+Alt+K registered`；清掉文件后回到默认。
 - 测试：global-shortcut 5 条、settings-file 36 条全过（含新增的读取用例与优先级用例）。
 
+## 2026-12-16 午间 唤起键的设置接口（壳侧）
+
+- `ipc.ts`：新增 `DESKTOP_IPC.globalShortcutGet/Set/Changed`、`DesktopGlobalShortcutChange`、`DesktopGlobalShortcutBridge` 并挂到 `DshDesktopProductApi.globalShortcut`；`preload-app.ts` 透出 `get/set/subscribe`。
+- `global-shortcut.ts`：`installGlobalShortcut` 返回 `{ outcome: 'off'|'registered'|'taken'|'invalid', release }`，调用方能分辨失败原因；`main.ts` 的 `applySummonKey` 先试注册、失败回滚到上一个键并返回 `failed`，成功才广播 `globalShortcutChanged`；`ipcMain.handle` 里 `set` 先注册、后写 settings，写失败返回 `{kind:'failed',reason:'write'}`；`settings-file.ts` 加 `saveGlobalShortcut(value|undefined)`（保其它根字段，undefined 删键）。
+- 实测（dev app 9222 CDP）：`globalShortcut.set('Control+Alt+K')` → `{kind:'applied'…}`、日志 `global shortcut Control+Alt+K registered`、settings.json 写入；`set('NotARealAccelerator++')` → `{kind:'failed',reason:'invalid'}` 且自动回滚并重新注册 `Control+Alt+K`；`set(null)` → `applied null`、settings 里键被删、`get()` 返回 null。
+- 测试：`global-shortcut.spec` 4 条、`settings-file.spec` 37 条全过；`pnpm run typecheck` 5 gates 通过。
+- 页面还没有这一行——前端 `ui-settings-general` 只挂了 `DesktopChannelRow`，下一窗实现。
+
 ## 明天第一件事
 
 1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前。

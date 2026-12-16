@@ -28,26 +28,29 @@ export function resolveGlobalShortcut(
  * @param accelerator - Electron accelerator, or undefined to leave the system alone.
  * @param focus - reveals the product window; the callback runs on the main thread.
  * @param report - receives one line when the combination is taken by another application.
- * @returns release for the registration.
+ * @returns the registration outcome and a release for it.
  */
 export function installGlobalShortcut(
   accelerator: string | undefined, focus: () => void, report: (message: string) => void = console.error,
-): () => void {
-  if (accelerator === undefined) return () => undefined
+): { readonly outcome: 'off' | 'registered' | 'taken' | 'invalid'; readonly release: () => void } {
+  if (accelerator === undefined) return { outcome: 'off', release: () => undefined }
   let owned: string | undefined
   try {
     if (!globalShortcut.register(accelerator, focus)) {
       report(`global shortcut ${accelerator} is already taken by another application; the window cannot be summoned with it`)
-      return () => undefined
+      return { outcome: 'taken', release: () => undefined }
     }
     owned = accelerator
     report(`global shortcut ${accelerator} registered`)
   } catch (error: unknown) {
     report(`global shortcut ${accelerator} is not a valid accelerator: ${error instanceof Error ? error.message : String(error)}`)
-    return () => undefined
+    return { outcome: 'invalid', release: () => undefined }
   }
-  return () => {
-    if (owned !== undefined) globalShortcut.unregister(owned)
-    owned = undefined
+  return {
+    outcome: 'registered',
+    release: () => {
+      if (owned !== undefined) globalShortcut.unregister(owned)
+      owned = undefined
+    },
   }
 }

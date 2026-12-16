@@ -27,7 +27,7 @@ export type DesktopSettingsProblem =
   | { kind: 'read' }
   | { kind: 'invalid'; reason: 'json' | 'structure' }
   | { kind: 'invalid'; reason: 'field'; field: keyof DesktopUpdatePreferences }
-  | { kind: 'write'; operation: 'initialize' | 'save'; effect: 'unchanged' | 'unknown' | 'written' }
+  | { kind: 'write'; operation: 'initialize' | 'save' | 'shortcut'; effect: 'unchanged' | 'unknown' | 'written' }
 
 /** A storage or validation failure; business consumers decide fallback or suspension. */
 export class DesktopSettingsFileError extends Error {
@@ -183,7 +183,20 @@ export class DesktopSettingsFile {
     if (result.kind === 'error') throw result.error
   }
 
-  private async mutate(request: { kind: 'initialize' } | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }): Promise<DesktopSettingsRead> {
+  /**
+   * Store or clear the root-level summon-key preference under the shared writer lock.
+   * Undefined removes the key; other root fields and unknown keys are preserved.
+   * @param accelerator - Accelerator string, or undefined to remove the preference.
+   */
+  async saveGlobalShortcut(accelerator: string | undefined): Promise<void> {
+    const result = await this.mutate({ kind: 'shortcut', accelerator })
+    if (result.kind === 'error') throw result.error
+  }
+
+  private async mutate(request:
+    | { kind: 'initialize' }
+    | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }
+    | { kind: 'shortcut'; accelerator: string | undefined }): Promise<DesktopSettingsRead> {
     let effect: 'unchanged' | 'unknown' | 'written' = 'unchanged'
     try {
       await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
@@ -212,7 +225,15 @@ export class DesktopSettingsFile {
           return this.inspect(next)
         }
         const document = current.kind === 'ready' ? current.document : {}
-        const next = { ...document, version: DESKTOP_SETTINGS_VERSION, updates: { ...document.updates, ...request.updates } }
+        let next: DesktopSettingsDocument
+        if (request.kind === 'shortcut') {
+          const { globalShortcut: _dropped, ...rest } = document
+          next = request.accelerator === undefined
+            ? rest
+            : { ...rest, globalShortcut: request.accelerator }
+        } else {
+          next = { ...document, version: DESKTOP_SETTINGS_VERSION, updates: { ...document.updates, ...request.updates } }
+        }
         const raw = `${JSON.stringify(next, null, 2)}\n`
         effect = 'unknown'
         await writeFileAtomic(this.path, raw, { mode: 0o600 })

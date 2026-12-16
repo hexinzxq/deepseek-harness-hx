@@ -20,7 +20,8 @@ it('defaults to the documented combination and turns off on an empty override', 
 it('registers the summon key, says so, and releases it with the returned disposer', () => {
   const focus = vi.fn()
   const report = vi.fn()
-  const release = installGlobalShortcut('Alt+Command+Space', focus, report)
+  const { outcome, release } = installGlobalShortcut('Alt+Command+Space', focus, report)
+  expect(outcome).toBe('registered')
   expect(shortcuts.register).toHaveBeenCalledWith('Alt+Command+Space', focus)
   expect(report).toHaveBeenCalledWith('global shortcut Alt+Command+Space registered')
   release()
@@ -30,14 +31,16 @@ it('registers the summon key, says so, and releases it with the returned dispose
 it('says so when another application already owns the combination', () => {
   shortcuts.register.mockReturnValueOnce(false)
   const report = vi.fn()
-  const release = installGlobalShortcut('Alt+Command+Space', vi.fn(), report)
+  const { outcome, release } = installGlobalShortcut('Alt+Command+Space', vi.fn(), report)
+  expect(outcome).toBe('taken')
   expect(report).toHaveBeenCalledWith(expect.stringContaining('already taken'))
   release()
   expect(shortcuts.unregister).not.toHaveBeenCalled()
 })
 
 it('does nothing when the feature is off', () => {
-  const release = installGlobalShortcut(undefined, vi.fn())
+  const { outcome, release } = installGlobalShortcut(undefined, vi.fn())
+  expect(outcome).toBe('off')
   expect(shortcuts.register).not.toHaveBeenCalled()
   release()
 })

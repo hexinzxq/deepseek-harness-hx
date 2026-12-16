@@ -299,3 +299,13 @@ it('reads a stored summon-key preference and treats a missing document as absent
   const { root: wrongType } = await fixture(JSON.stringify({ globalShortcut: 7 }))
   expect(await readGlobalShortcutPreference(wrongType)).toEqual({ kind: 'invalid' })
 })
+
+it('stores and clears the summon-key preference without disturbing other root fields', async () => {
+  const { file } = await fixture(JSON.stringify({ version: DESKTOP_SETTINGS_VERSION, other: [1] }))
+  await file.saveGlobalShortcut('Control+Alt+K')
+  expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({
+    version: DESKTOP_SETTINGS_VERSION, other: [1], globalShortcut: 'Control+Alt+K',
+  })
+  await file.saveGlobalShortcut(undefined)
+  expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({ version: DESKTOP_SETTINGS_VERSION, other: [1] })
+})

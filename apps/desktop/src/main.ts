@@ -36,7 +36,7 @@ import { installDesktopFileDrag } from './file-drag.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
 import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
-import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
+import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopGlobalShortcutChange, type DesktopUpdateState } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import type { DesktopMessages } from './locale.ts'
@@ -69,7 +69,7 @@ import { readDesktopRuntime } from './runtime-tree.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
 import { installGlobalShortcut, resolveGlobalShortcut } from './global-shortcut.ts'
-import { readGlobalShortcutPreference } from './settings-file.ts'
+import { DesktopSettingsFile, readGlobalShortcutPreference } from './settings-file.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
@@ -1577,10 +1577,48 @@ async function main(): Promise<void> {
   if (shortcutPreference.kind === 'invalid') {
     console.error('desktop settings: globalShortcut could not be read; using the default summon key')
   }
-  const releaseGlobalShortcut = installGlobalShortcut(
-    resolveGlobalShortcut(process.env, process.platform, shortcutPreference.kind === 'value' ? shortcutPreference.value : undefined),
-    focusPrimaryWindow, (message) => { console.error(message) })
+  let releaseGlobalShortcut: () => void = () => undefined
+  let summonKey: string | null = null
+  const applySummonKey = (accelerator: string | undefined): DesktopGlobalShortcutChange => {
+    const previous = summonKey
+    releaseGlobalShortcut()
+    releaseGlobalShortcut = () => undefined
+    const { outcome, release } = installGlobalShortcut(accelerator, focusPrimaryWindow, (message) => { console.error(message) })
+    if (outcome === 'taken' || outcome === 'invalid') {
+      if (previous !== null) {
+        releaseGlobalShortcut = installGlobalShortcut(previous, focusPrimaryWindow, (message) => { console.error(message) }).release
+      }
+      return { kind: 'failed', reason: outcome }
+    }
+    releaseGlobalShortcut = release
+    summonKey = accelerator ?? null
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send(DESKTOP_IPC.globalShortcutChanged, summonKey)
+    }
+    return { kind: 'applied', accelerator: summonKey }
+  }
+  applySummonKey(resolveGlobalShortcut(process.env, process.platform,
+    shortcutPreference.kind === 'value' ? shortcutPreference.value : undefined))
   app.on('will-quit', () => { releaseGlobalShortcut() })
+  ipcMain.handle(DESKTOP_IPC.globalShortcutGet, (event): string | null => {
+    assertProductSender(event)
+    return summonKey
+  })
+  ipcMain.handle(DESKTOP_IPC.globalShortcutSet, async (event, accelerator: unknown): Promise<DesktopGlobalShortcutChange> => {
+    assertProductSender(event)
+    if (accelerator !== null && typeof accelerator !== 'string') return { kind: 'failed', reason: 'invalid' }
+    const trimmed = accelerator === null ? '' : accelerator.trim()
+    const next = trimmed === '' ? undefined : trimmed
+    const change = applySummonKey(next)
+    if (change.kind !== 'applied') return change
+    try {
+      await new DesktopSettingsFile(app.getPath('userData')).saveGlobalShortcut(next)
+    } catch (error) {
+      console.error(`desktop settings: global shortcut could not be saved: ${error instanceof Error ? error.message : String(error)}`)
+      return { kind: 'failed', reason: 'write' }
+    }
+    return change
+  })
 
   if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
   app.on('open-url', (event, url) => {
