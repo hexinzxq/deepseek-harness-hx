@@ -1609,12 +1609,15 @@ async function main(): Promise<void> {
     if (accelerator !== null && typeof accelerator !== 'string') return { kind: 'failed', reason: 'invalid' }
     const trimmed = accelerator === null ? '' : accelerator.trim()
     const next = trimmed === '' ? undefined : trimmed
+    const previous = summonKey
     const change = applySummonKey(next)
     if (change.kind !== 'applied') return change
     try {
       await new DesktopSettingsFile(app.getPath('userData')).saveGlobalShortcut(next)
     } catch (error) {
       console.error(`desktop settings: global shortcut could not be saved: ${error instanceof Error ? error.message : String(error)}`)
+      // A failed write must not leave the new key live: it would work until restart and then silently revert.
+      applySummonKey(previous === null ? undefined : previous)
       return { kind: 'failed', reason: 'write' }
     }
     return change

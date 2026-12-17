@@ -79,6 +79,14 @@
 - 实测（dev app 9222 CDP）：点菜单「设置」→ 通用 → 交互与快捷键能看到「唤起窗口的快捷键」与当前 `Alt+Command+Space`；点按钮后按 Control+Alt+K → 按钮变 `Control+Alt+K`、主进程日志 `global shortcut Control+Alt+K registered`、`settings.json` 写入 `globalShortcut`。
 - 门禁：`pnpm run typecheck` 5 gates 通过、`verify-client-ui-i18n`（1510 files）通过、`verify-css-selectors` OK。
 
+## 2026-12-17 傍晚 写不进 settings 时不留下假象
+
+- 问题：`globalShortcutSet` 先注册新键再写 `settings.json`；写失败时返回 `{kind:'failed',reason:'write'}`，但新键已经在系统里生效、`get()` 也返回新键——看起来「失败」实际换了键，重启才悄悄退回旧键。
+- 修法：`main.ts` 的 set 处理器先记 `previous = summonKey`，`saveGlobalShortcut` 抛错时 `applySummonKey(previous)` 注册回旧键（旧键为空则关掉），再返回 `failed/write`。
+- 实测（dev app 9222/9229，`chmod 500` userData 的 `desktop/` 制造写失败）：`set('Control+Alt+J')` 回 `{kind:'failed',reason:'write'}`，`get()` 仍是 `Alt+Command+Space`，进程日志依次 `global shortcut Control+Alt+J registered` → `could not be saved: … write …settings.json` → `global shortcut Alt+Command+Space registered`；`chmod 700` 复原后一切正常。
+- 另：上一窗结束时残留的 dev app 进程（12-16 21:30 起）一直占着 9229，今天首次启动才撞端口暴露出来——以后收口同时 `pkill -9 -f "Harness Dev"`。
+- 门禁：typecheck 5 gates、lint、`verify-client-ui-i18n` 均过；没有加自动测试（main.ts 的 IPC 处理器未单测，靠上面手工步骤）。
+
 ## 明天第一件事
 
 1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前；换成自己的组合键后同样按一次。
