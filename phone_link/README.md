@@ -4,7 +4,9 @@
 
 ## 现在有什么
 
-`gateway.mjs`：一个零依赖的反向代理。它替你拿住 `dsh web` 的启动 token，
+**主路径**：`dsh web` 自己就有设备配对——手机打开 `/?login=qr` 拿一次性票据，桌面在 设置 → 远程连接 批准一次，手机拿到 30 天的 remote cookie。`run.sh` 和常驻 agent 默认只起这个（`DSH_PHONE_LINK_GATEWAY=off`），`check-lan.sh` 验手机要用的四条路径。网关（下面）只是备用入口，默认不启动。
+
+`gateway.mjs`：一个零依赖的反向代理（`DSH_PHONE_LINK_GATEWAY=on` 才起）。它替你拿住 `dsh web` 的启动 token，
 在终端打一个 6 位配对码；手机打开 `/pair` 输一次性码，拿到一个 90 天的
 签名 Cookie，之后整站（HTTP 与 WebSocket）都经它转发。
 

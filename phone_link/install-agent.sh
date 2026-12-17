@@ -20,6 +20,7 @@ uid="$(id -u)"
 
 web_host="${DSH_PHONE_LINK_WEB_HOST:-127.0.0.1}"
 mode="${DSH_PHONE_LINK_MODE:-ro}"
+gateway="${DSH_PHONE_LINK_GATEWAY:-off}"
 node_bin="/opt/homebrew/opt/node@24/bin"
 tail_bin="/opt/homebrew/opt/tailscale/bin"
 
@@ -42,6 +43,7 @@ load_agent() {
     <key>PATH</key><string>${node_bin}:${tail_bin}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>DSH_PHONE_LINK_WEB_HOST</key><string>${web_host}</string>
     <key>DSH_PHONE_LINK_MODE</key><string>${mode}</string>
+    <key>DSH_PHONE_LINK_GATEWAY</key><string>${gateway}</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -53,7 +55,7 @@ load_agent() {
 PLIST
   launchctl bootout "gui/${uid}/${label}" 2>/dev/null || true
   launchctl bootstrap "gui/${uid}" "$plist"
-  echo "loaded ${label}; web on ${web_host}; mode ${mode}; logs in ${state}/agent.log"
+  echo "loaded ${label}; web on ${web_host}; mode ${mode}; gateway ${gateway}; logs in ${state}/agent.log"
 }
 
 case "${1:-install}" in
@@ -65,7 +67,7 @@ case "${1:-install}" in
   --status)
     launchctl print "gui/${uid}/${label}" 2>/dev/null | sed -n '1,12p' || echo "not loaded"
     echo "---"
-    curl -s -o /dev/null -w "gateway /pair -> %{http_code}\n" http://127.0.0.1:3080/pair || echo "gateway not answering"
+    curl -s -o /dev/null -w "gateway /pair -> %{http_code}\n" http://127.0.0.1:3080/pair || echo "gateway off or not answering"
     ;;
   install)
     load_agent

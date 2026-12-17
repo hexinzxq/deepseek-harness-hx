@@ -242,6 +242,11 @@
   再加 Config 字段 + 与内置快捷键的冲突检查 + 测试；一个窗口做不完就只留「注册/注销 + 失败文案」这一层。
 - 手机配对仍等用户点一次允许（`?login=qr` + 桌面 `?token=…`）；没批之前不动网关代码。
 
+## 2026-12-17 午间 网关默认关
+
+- `run.sh` 默认 `DSH_PHONE_LINK_GATEWAY=off`（只起 `dsh web`，打印手机 `?login=qr` 与主人 `?token=…` 两个地址；`on` 才起网关）；`install-agent.sh` 把 `DSH_PHONE_LINK_GATEWAY`（默认 off）写进 plist 并在装载行打印；README 开头改为主路径 = 上游设备配对，网关是备用。
+- 实测：`WEB_PORT=3098 GW_PORT=3082 ./phone_link/run.sh` 起后 3082 无监听、`/?login=qr` 200、`/` 401；`DSH_PHONE_LINK_WEB_HOST=lan ./phone_link/install-agent.sh` 重装后常驻只剩 `192.168.31.160:3099`（3080 网关已停），`check-lan.sh` 四条全绿。
+
 ## 卡在哪（下次第一件事）
 
 1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。

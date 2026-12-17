@@ -54,8 +54,8 @@ if [ -z "$token" ]; then
 fi
 
 # Pairing and remote cookies belong to dsh itself; the gateway is only a
-# read-only mirror. `DSH_PHONE_LINK_GATEWAY=off` runs the web server alone.
-if [ "${DSH_PHONE_LINK_GATEWAY:-on}" = "off" ]; then
+# read-only mirror and is off by default. `DSH_PHONE_LINK_GATEWAY=on` starts it.
+if [ "${DSH_PHONE_LINK_GATEWAY:-off}" = "off" ]; then
   echo "phone  http://${web_host}:${web_port}/?login=qr"
   echo "owner  http://${web_host}:${web_port}/?token=${token}"
   wait "$web_pid"
