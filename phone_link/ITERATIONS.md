@@ -249,8 +249,8 @@
 
 ## 卡在哪（下次第一件事）
 
-1. **Tailscale 授权没完成**：`tailscale --socket ~/.dsh-phone-link/tailscaled.sock status` 仍是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208` 需要机主点授权；iPhone 还要装 Tailscale App 加同一 tailnet。授权后做 `tailscale serve --bg http://127.0.0.1:3080`，拿到 `https://dsh-mac.<tailnet>.ts.net`。
-2. 同 Wi-Fi 可以直接从 iPhone 打开 `http://192.168.31.160:3080/pair`，配对码在 `~/.dsh-phone-link/agent.err`（`pairing code NNNNNN`，10 分钟有效）；走 HTTP 时 iOS 不能加主屏幕为 PWA，要等 Tailscale 的 HTTPS。
+1. **网关已默认关**（12-17 改的）：手机现在走 `dsh web` 自己的配对——iPhone 同 Wi-Fi 打开 `http://192.168.31.160:3099/?login=qr`，桌面 设置 → 远程连接 里批一次。机主还没批过，`pair-check.mjs` 仍等 `status completed`。
+2. 批完再做：去掉网关里重复的配对/Cookie/设备账本，只留 `--status`；Tailscale 授权（`~/.dsh-phone-link/tailscaled.sock status` 还是 `Logged out`，链接 `https://login.tailscale.com/a/g630e06fab8db4208`）拿到 HTTPS 后手机才能装 PWA。
 3. **CI 无法确认**：fork 的 Actions 默认关，且上游 `.github/workflows/ci.yml` 只对 `pull_request` 触发，push 不产生 run。每窗的替代验收是 pre-push 的 `typecheck` + `node --test phone_link/gateway.test.mjs`。
 
 ## 待办（按顺序）
