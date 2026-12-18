@@ -97,6 +97,8 @@
 - 新增 `./apps/desktop/scripts/dev-desktop.sh --stop`：`pgrep -f "$app_root/.desktop-build/development/Harness Dev.app"` 找出本仓库这份 dev bundle 的全部进程（主进程、helper、desktop host），先 SIGTERM、1 秒后还在就 SIGKILL；没有进程时打印 `no dev app is running` 并 exit 0。别的仓库/宿主 app 的进程不匹配，不会被碰。
 - 实测：起 dev app 后 `pgrep -f "Harness Dev.app"` 为 6 → `--stop` 打印 `stopping the dev app` → 1 秒后 0 → 再跑一次得到 `no dev app is running`。
 - 顺带：`--stop` 走的匹配是完整 app 路径，连上次 `pkill -f "Harness Dev"` 没清掉的情形（命令里是 `…/Harness Dev.app/Contents/…`）也能命中。
+- 第一次实测暴露两个坑：① `tsx scripts/dev.ts` 是 Electron 的父进程，杀掉 app 后它还活着，dev-desktop.sh 的 while 循环等不到 pnpm 退出；② 就算 pnpm 退出了，循环还会把它当「启动失败」重试 3 次，把刚停掉的 app 又拉起来（pgrep 从 0 回到 6）。修法：`--stop` 先按 cwd 在 repo 内筛出 `scripts/dev.ts` 的进程一并 kill；`--stop` 写下 `.desktop-dev/stop-requested`，循环在失败分支看到这个文件就删掉它并 `exit 0`（正常启动开始时也会清掉这个文件）。
+- 重测：起 dev → `--stop` → 6 秒后 app / dev-desktop.sh / scripts/dev.ts 均为 0，日志末尾 `dev-desktop: stopped by --stop`。
 
 ## 明天第一件事
 

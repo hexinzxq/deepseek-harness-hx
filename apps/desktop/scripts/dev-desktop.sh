@@ -38,6 +38,16 @@ done
 # --stop ends every process of this checkout's dev bundle (main app, its helpers
 # and the desktop host it spawned) and exits. Nothing outside this checkout matches.
 if [ "${1:-}" = "--stop" ]; then
+  mkdir -p "$app_root/.desktop-dev"
+  : >"$app_root/.desktop-dev/stop-requested"
+  # dev.ts belongs to the launcher and outlives Electron; stop it too, or the
+  # retry loop below starts the app again.
+  for pid in $(pgrep -f "scripts/dev.ts" 2>/dev/null || true); do
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | tail -1 | cut -c2-)
+    case "$cwd" in
+      "$repo_root"|"$repo_root"/*|"$app_root"|"$app_root"/*) kill "$pid" 2>/dev/null || true ;;
+    esac
+  done
   pids=$(pgrep -f "$app_root/.desktop-build/development/Harness Dev.app" 2>/dev/null || true)
   if [ -z "$pids" ]; then
     echo "dev-desktop: no dev app is running"
@@ -50,6 +60,8 @@ if [ "${1:-}" = "--stop" ]; then
   [ -n "$pids" ] && kill -9 $pids 2>/dev/null || true
   exit 0
 fi
+
+rm -f "$app_root/.desktop-dev/stop-requested"
 
 build=0
 for arg in "$@"; do
@@ -84,6 +96,11 @@ while [ "$attempt" -le 3 ]; do
   clean_xattrs
   if env -u ELECTRON_RUN_AS_NODE DSH_HOME="$home" \
     pnpm --dir "$repo_root" --filter @deepseek-ai/dsh-desktop run start; then
+    exit 0
+  fi
+  if [ -f "$app_root/.desktop-dev/stop-requested" ]; then
+    rm -f "$app_root/.desktop-dev/stop-requested"
+    echo "dev-desktop: stopped by --stop" >&2
     exit 0
   fi
   echo "dev-desktop: launch attempt $attempt failed; clearing Finder attributes and retrying" >&2
