@@ -92,6 +92,12 @@
 - 昨天起 dev app 时常上一次没关干净：9229/9222/9230 被占，新起的实例日志只有 `Starting inspector … address already in use`，看不出是谁占的（Electron 的进程名不叫 Harness Dev，`pkill -f` 靠不住）。启动前加 preflight：lsof 查 9229/9222/9230，占着的进程命令行含本仓库 `.desktop-build/development/Harness Dev.app` 就 kill 并等端口释放（最多 10 秒）；别的进程占着就打印它的命令行并 exit 1，不误杀。
 - 实测：先起一次 dev app，再跑 `./apps/desktop/scripts/dev-desktop.sh` → 输出 `stopping the previous dev app (pid 74231) on port 9229/9222`、`(pid 74587) on port 9230`，随后新实例起来、日志有 `global shortcut Alt+Command+Space registered`；`sh -n` 通过。
 
+## 2026-12-18 傍晚 dev-desktop.sh --stop
+
+- 新增 `./apps/desktop/scripts/dev-desktop.sh --stop`：`pgrep -f "$app_root/.desktop-build/development/Harness Dev.app"` 找出本仓库这份 dev bundle 的全部进程（主进程、helper、desktop host），先 SIGTERM、1 秒后还在就 SIGKILL；没有进程时打印 `no dev app is running` 并 exit 0。别的仓库/宿主 app 的进程不匹配，不会被碰。
+- 实测：起 dev app 后 `pgrep -f "Harness Dev.app"` 为 6 → `--stop` 打印 `stopping the dev app` → 1 秒后 0 → 再跑一次得到 `no dev app is running`。
+- 顺带：`--stop` 走的匹配是完整 app 路径，连上次 `pkill -f "Harness Dev"` 没清掉的情形（命令里是 `…/Harness Dev.app/Contents/…`）也能命中。
+
 ## 明天第一件事
 
 1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前；换成自己的组合键后同样按一次。

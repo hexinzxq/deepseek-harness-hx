@@ -35,6 +35,22 @@ while [ "$tries" -lt 10 ] && lsof -ti tcp:9229 -sTCP:LISTEN >/dev/null 2>&1; do
   tries=$((tries + 1))
 done
 
+# --stop ends every process of this checkout's dev bundle (main app, its helpers
+# and the desktop host it spawned) and exits. Nothing outside this checkout matches.
+if [ "${1:-}" = "--stop" ]; then
+  pids=$(pgrep -f "$app_root/.desktop-build/development/Harness Dev.app" 2>/dev/null || true)
+  if [ -z "$pids" ]; then
+    echo "dev-desktop: no dev app is running"
+    exit 0
+  fi
+  echo "dev-desktop: stopping the dev app ($(echo "$pids" | wc -l | tr -d ' ') processes)" >&2
+  kill $pids 2>/dev/null || true
+  sleep 1
+  pids=$(pgrep -f "$app_root/.desktop-build/development/Harness Dev.app" 2>/dev/null || true)
+  [ -n "$pids" ] && kill -9 $pids 2>/dev/null || true
+  exit 0
+fi
+
 build=0
 for arg in "$@"; do
   [ "$arg" = "--build" ] && build=1
