@@ -13,6 +13,28 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 app_root=$(CDPATH= cd -- "$here/.." && pwd)
 repo_root=$(CDPATH= cd -- "$app_root/../.." && pwd)
 
+# A dev app left from an earlier session keeps the inspector ports bound, and the
+# new start then fails with "address already in use" before doing anything.
+# Only this checkout's bundle is stopped; any other holder is reported, never killed.
+for port in 9229 9222 9230; do
+  for pid in $(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true); do
+    command=$(ps -o command= -p "$pid" 2>/dev/null || true)
+    case "$command" in
+      *"$app_root/.desktop-build/development/Harness Dev.app"*)
+        echo "dev-desktop: stopping the previous dev app (pid $pid) on port $port" >&2
+        kill "$pid" 2>/dev/null || true ;;
+      *)
+        echo "dev-desktop: port $port is held by another process: $command" >&2
+        exit 1 ;;
+    esac
+  done
+done
+tries=0
+while [ "$tries" -lt 10 ] && lsof -ti tcp:9229 -sTCP:LISTEN >/dev/null 2>&1; do
+  sleep 1
+  tries=$((tries + 1))
+done
+
 build=0
 for arg in "$@"; do
   [ "$arg" = "--build" ] && build=1

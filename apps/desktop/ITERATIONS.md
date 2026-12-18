@@ -87,6 +87,11 @@
 - 另：上一窗结束时残留的 dev app 进程（12-16 21:30 起）一直占着 9229，今天首次启动才撞端口暴露出来——以后收口同时 `pkill -9 -f "Harness Dev"`。
 - 门禁：typecheck 5 gates、lint、`verify-client-ui-i18n` 均过；没有加自动测试（main.ts 的 IPC 处理器未单测，靠上面手工步骤）。
 
+## 2026-12-18 午间 dev-desktop.sh 清掉自己的旧实例
+
+- 昨天起 dev app 时常上一次没关干净：9229/9222/9230 被占，新起的实例日志只有 `Starting inspector … address already in use`，看不出是谁占的（Electron 的进程名不叫 Harness Dev，`pkill -f` 靠不住）。启动前加 preflight：lsof 查 9229/9222/9230，占着的进程命令行含本仓库 `.desktop-build/development/Harness Dev.app` 就 kill 并等端口释放（最多 10 秒）；别的进程占着就打印它的命令行并 exit 1，不误杀。
+- 实测：先起一次 dev app，再跑 `./apps/desktop/scripts/dev-desktop.sh` → 输出 `stopping the previous dev app (pid 74231) on port 9229/9222`、`(pid 74587) on port 9230`，随后新实例起来、日志有 `global shortcut Alt+Command+Space registered`；`sh -n` 通过。
+
 ## 明天第一件事
 
 1. 手动按一次热键（只有这一步脚本做不了）：窗口该从隐藏/后台被叫到最前；换成自己的组合键后同样按一次。
