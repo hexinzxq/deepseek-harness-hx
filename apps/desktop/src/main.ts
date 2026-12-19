@@ -1579,6 +1579,9 @@ async function main(): Promise<void> {
     console.error('desktop settings: globalShortcut could not be read; using the default summon key')
   }
   let releaseGlobalShortcut: () => void = () => undefined
+  // The key the settings page shows: the configured one, even when the system refused it at startup.
+  let storedSummonKey: string | null = null
+  // The key this process actually registered and must re-register to roll back a failed change.
   let summonKey: string | null = null
   const applySummonKey = (accelerator: string | undefined): DesktopGlobalShortcutChange => {
     const previous = summonKey
@@ -1593,6 +1596,7 @@ async function main(): Promise<void> {
     }
     releaseGlobalShortcut = release
     summonKey = accelerator ?? null
+    storedSummonKey = summonKey
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(DESKTOP_IPC.globalShortcutChanged, summonKey)
     }
@@ -1601,6 +1605,7 @@ async function main(): Promise<void> {
   const initialSummonKey = resolveGlobalShortcut(process.env, process.platform,
     shortcutPreference.kind === 'value' ? shortcutPreference.value : undefined)
   const initialSummon = applySummonKey(initialSummonKey)
+  if (initialSummon.kind === 'failed') storedSummonKey = initialSummonKey ?? null
   if (initialSummon.kind === 'failed' && initialSummon.reason === 'taken' && Notification.isSupported()) {
     console.error('desktop: summon key is taken at startup; telling the user with a notification')
     new Notification({ title: locale.messages.summonKeyTakenTitle,
@@ -1609,7 +1614,7 @@ async function main(): Promise<void> {
   app.on('will-quit', () => { releaseGlobalShortcut() })
   ipcMain.handle(DESKTOP_IPC.globalShortcutGet, (event): string | null => {
     assertProductSender(event)
-    return summonKey
+    return storedSummonKey
   })
   ipcMain.handle(DESKTOP_IPC.globalShortcutSet, async (event, accelerator: unknown): Promise<DesktopGlobalShortcutChange> => {
     assertProductSender(event)

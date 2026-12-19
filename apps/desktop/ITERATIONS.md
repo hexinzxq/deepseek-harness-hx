@@ -108,6 +108,13 @@
 - 验证：改后 oxlint 0 warning 0 error，`global-shortcut.spec.ts` 4 条过，`dev-desktop.sh --build` 起得起来。
 - 未做：真机上真冲突的通知观感（需别的应用先占住同一个键）。
 
+## 2026-12-19 傍晚 启动被拒后设置页不再显示「未设置」
+
+- 接着午间那件：启动时 `applySummonKey` 失败（taken/invalid），`summonKey` 还是 null，`globalShortcutGet` 返回 null → 设置页那行显示「未设置」，可 `settings.json` 里明明有键。
+- 改法：`main.ts` 拆成 `storedSummonKey`（页面显示 = 配置值，含启动被系统拒的）和 `summonKey`（真正注册成功、失败回滚要用的那个）；`globalShortcutGet` 返回 `storedSummonKey`；启动失败时 `storedSummonKey = initialSummonKey ?? null`；Set 成功时两者一起更新。
+- 实测：`settings.json` 写 `Bogus+Key` 起 dev（日志 `global shortcut Bogus+Key is not a valid accelerator: …`）→ renderer CDP `window.dshDesktop.globalShortcut.get()` 返回 `"Bogus+Key"`（改前是 null）；验完还原 settings。
+- 验证：`npx vitest run apps/desktop/tests` 166 files passed / 4 skipped，2116 tests passed；oxlint 0 错。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link/pair-check.mjs --url http://192.168.31.160:3099 --token <token> --wait 5` 是否 `status completed`。
