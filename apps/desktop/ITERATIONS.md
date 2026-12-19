@@ -100,7 +100,15 @@
 - 第一次实测暴露两个坑：① `tsx scripts/dev.ts` 是 Electron 的父进程，杀掉 app 后它还活着，dev-desktop.sh 的 while 循环等不到 pnpm 退出；② 就算 pnpm 退出了，循环还会把它当「启动失败」重试 3 次，把刚停掉的 app 又拉起来（pgrep 从 0 回到 6）。修法：`--stop` 先按 cwd 在 repo 内筛出 `scripts/dev.ts` 的进程一并 kill；`--stop` 写下 `.desktop-dev/stop-requested`，循环在失败分支看到这个文件就删掉它并 `exit 0`（正常启动开始时也会清掉这个文件）。
 - 重测：起 dev → `--stop` → 6 秒后 app / dev-desktop.sh / scripts/dev.ts 均为 0，日志末尾 `dev-desktop: stopped by --stop`。
 
+## 2026-12-19 启动时唤起键被占用 → 系统通知
+
+- 为什么：冲突时现在只有 stderr 一行 `global shortcut X is already taken…`，用户看不见；启动后热键没了只会以为坏了。
+- 改法：`main.ts` 里拿到 `initialSummon = applySummonKey(...)` 的结果，`kind==='failed' && reason==='taken'` 且 `Notification.isSupported()` 时 `new Notification({title, body}).show()`，并打一行 `desktop: summon key is taken at startup; telling the user with a notification`；`locale.ts` 8 种语言加 `summonKeyTakenTitle` / `summonKeyTakenBody`（`{shortcut}` 占位）。
+- 实测：dev app 里 `Notification.isSupported()` 为 true；两个 Electron 进程同时 `globalShortcut.register('Control+Alt+Y')` 在 macOS 上都返回 true（**模拟不出 taken**），所以通知分支只验到了 lint/类型/构建与环境条件，没在真机上看到横幅。用 `Command+Space`/`Control+Command+Q` 试注册同样返回 true，也无法当冲突源。
+- 验证：改后 oxlint 0 warning 0 error，`global-shortcut.spec.ts` 4 条过，`dev-desktop.sh --build` 起得起来。
+- 未做：真机上真冲突的通知观感（需别的应用先占住同一个键）。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link/pair-check.mjs --url http://192.168.31.160:3099 --token <token> --wait 5` 是否 `status completed`。
-2. 都没动静就挑不依赖用户操作的小事：例如唤起键冲突时在启动阶段给一条系统通知（用户还没说要不要），或者翻 `apps/desktop/README.md` 的桌面对照项找下一个缺口。
+2. 都没动静就翻 `apps/desktop/README.md` 的桌面对照项，挑下一个最小缺口。

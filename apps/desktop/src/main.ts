@@ -17,6 +17,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  Notification,
   powerMonitor,
   nativeImage,
   nativeTheme,
@@ -1597,8 +1598,14 @@ async function main(): Promise<void> {
     }
     return { kind: 'applied', accelerator: summonKey }
   }
-  applySummonKey(resolveGlobalShortcut(process.env, process.platform,
-    shortcutPreference.kind === 'value' ? shortcutPreference.value : undefined))
+  const initialSummonKey = resolveGlobalShortcut(process.env, process.platform,
+    shortcutPreference.kind === 'value' ? shortcutPreference.value : undefined)
+  const initialSummon = applySummonKey(initialSummonKey)
+  if (initialSummon.kind === 'failed' && initialSummon.reason === 'taken' && Notification.isSupported()) {
+    console.error('desktop: summon key is taken at startup; telling the user with a notification')
+    new Notification({ title: locale.messages.summonKeyTakenTitle,
+      body: formatDesktopMessage(locale.messages.summonKeyTakenBody, { shortcut: initialSummonKey ?? '' }) }).show()
+  }
   app.on('will-quit', () => { releaseGlobalShortcut() })
   ipcMain.handle(DESKTOP_IPC.globalShortcutGet, (event): string | null => {
     assertProductSender(event)
