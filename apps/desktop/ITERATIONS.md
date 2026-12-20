@@ -115,6 +115,14 @@
 - 实测：`settings.json` 写 `Bogus+Key` 起 dev（日志 `global shortcut Bogus+Key is not a valid accelerator: …`）→ renderer CDP `window.dshDesktop.globalShortcut.get()` 返回 `"Bogus+Key"`（改前是 null）；验完还原 settings。
 - 验证：`npx vitest run apps/desktop/tests` 166 files passed / 4 skipped，2116 tests passed；oxlint 0 错。
 
+## 2026-12-20 午间 记住主窗口的位置和大小
+
+- 为什么：关掉重开永远回到 1280×820 居中，macOS 用户每回都要拖一次。
+- 新增 `src/window-state.ts`：`parseWindowState`（坏 JSON/缺字段/小于 520×600 → undefined = 首次启动）、`formatWindowState`、`restoreWindowState(state, displays)`（和任一屏幕工作区交集 ≥80×40 才用保存的位置，否则只留尺寸）。
+- `main.ts` 的 `createMainWindow`：启动时读 `userData/desktop/window-state.json` → `setBounds`，`maximized` 就 `maximize()`；`resize/move/maximize/unmaximize` 400ms 防抖写盘（`getNormalBounds()` + `isMaximized()`），`hide` 立刻写，`closed` 清定时器；读失败不是 ENOENT 打一行日志。
+- 实测 dev app：9229 里 `setBounds({300,150,1000,700})` → 文件 `{"x":300,"y":150,"width":1000,"height":700,"maximized":false}` → `--stop` 重开 → `getBounds()` 一样；`maximize()` → 文件 `maximized:true` → 重开 `isMaximized()===true`、`getNormalBounds()` 仍是 300/150/1000/700。验完删了 window-state.json。
+- 验证：`window-state.spec.ts` 4 条过；oxlint 0 错；`vitest apps/desktop/tests` 全过；README Application overview 加一段。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link/pair-check.mjs --url http://192.168.31.160:3099 --token <token> --wait 5` 是否 `status completed`。

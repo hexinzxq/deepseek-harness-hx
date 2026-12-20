@@ -8,7 +8,9 @@ import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { formatWindowState, parseWindowState, restoreWindowState } from './window-state.ts'
 import { fileURLToPath } from 'node:url'
 import {
   app,
@@ -19,6 +21,7 @@ import {
   Menu,
   Notification,
   powerMonitor,
+  screen,
   nativeImage,
   nativeTheme,
   protocol,
@@ -1398,6 +1401,38 @@ async function main(): Promise<void> {
   const createMainWindow = (): BrowserWindow => {
     const window = createWindow(appPreload, false, true)
     mainWindow = window
+    // Reopen at the size and position the window had before; a screen that is
+    // gone drops only the position (window-state.ts).
+    const windowStateFile = join(app.getPath('userData'), 'desktop', 'window-state.json')
+    try {
+      const saved = parseWindowState(readFileSync(windowStateFile, 'utf8'))
+      if (saved !== undefined) {
+        const restored = restoreWindowState(saved, screen.getAllDisplays().map(display => display.workArea))
+        const current = window.getBounds()
+        window.setBounds({ x: restored.x ?? current.x, y: restored.y ?? current.y, width: restored.width, height: restored.height })
+        if (saved.maximized) window.maximize()
+      }
+    } catch (error) {
+      // No state yet on a first launch; permission or format trouble only costs the remembered size.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`desktop: window state could not be read: ${String(error)}`)
+    }
+    let stateTimer: ReturnType<typeof setTimeout> | undefined
+    const saveWindowState = (): void => {
+      if (window.isDestroyed()) return
+      try {
+        mkdirSync(dirname(windowStateFile), { recursive: true })
+        writeFileSync(windowStateFile, formatWindowState(window.getNormalBounds(), window.isMaximized()))
+      } catch (error) {
+        console.error(`desktop: window state could not be saved: ${String(error)}`)
+      }
+    }
+    const scheduleStateSave = (): void => { clearTimeout(stateTimer); stateTimer = setTimeout(saveWindowState, 400) }
+    window.on('resize', scheduleStateSave)
+    window.on('move', scheduleStateSave)
+    window.on('maximize', scheduleStateSave)
+    window.on('unmaximize', scheduleStateSave)
+    window.on('hide', () => { clearTimeout(stateTimer); saveWindowState() })
+    window.on('closed', () => { clearTimeout(stateTimer) })
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
     window.on('focus', automaticCheck)
