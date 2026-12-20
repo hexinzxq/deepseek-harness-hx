@@ -132,5 +132,5 @@
 
 ## 明天第一件事
 
-1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link/pair-check.mjs --url http://192.168.31.160:3099 --token <token> --wait 5` 是否 `status completed`。
-2. 都没动静就翻 `apps/desktop/README.md` 的桌面对照项，挑下一个最小缺口。
+1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
+2. 都没动静就看窗口记忆还缺的一块：全屏（`isFullScreen`）退出后重开要不要回全屏——先实测 macOS 的行为再决定改不改；或者翻 `apps/desktop/README.md` 找下一个缺口。
