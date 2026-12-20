@@ -123,6 +123,13 @@
 - 实测 dev app：9229 里 `setBounds({300,150,1000,700})` → 文件 `{"x":300,"y":150,"width":1000,"height":700,"maximized":false}` → `--stop` 重开 → `getBounds()` 一样；`maximize()` → 文件 `maximized:true` → 重开 `isMaximized()===true`、`getNormalBounds()` 仍是 300/150/1000/700。验完删了 window-state.json。
 - 验证：`window-state.spec.ts` 4 条过；oxlint 0 错；`vitest apps/desktop/tests` 全过；README Application overview 加一段。
 
+## 2026-12-20 傍晚 关窗口那一瞬间也要把窗口状态写下来
+
+- 接着午间的窗口记忆：`resize` 后 400ms 防抖才写盘，这期间直接退出（`app.quit()`）定时器被 `closed` 清掉，新尺寸/位置丢了。
+- 改法：`window.on('close', () => { clearTimeout(stateTimer); saveWindowState() })`（`closed` 仍只清定时器）。
+- 实测：dev app 里 `setBounds({220,110,900,640})` 后 50ms `app.quit()` → 文件立刻是 `{"x":220,"y":110,"width":900,"height":640,"maximized":false}` → 再起 dev，`getBounds()` 回 `220,110,900,640`。验完删 window-state.json。
+- 验证：oxlint 0 错、typecheck 过（pre-push）、`vitest apps/desktop/tests` 全过；README 那段补上 close。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link/pair-check.mjs --url http://192.168.31.160:3099 --token <token> --wait 5` 是否 `status completed`。

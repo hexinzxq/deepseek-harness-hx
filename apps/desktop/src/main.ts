@@ -1432,6 +1432,8 @@ async function main(): Promise<void> {
     window.on('maximize', scheduleStateSave)
     window.on('unmaximize', scheduleStateSave)
     window.on('hide', () => { clearTimeout(stateTimer); saveWindowState() })
+    // Quitting right after a resize must not lose the pending debounced write.
+    window.on('close', () => { clearTimeout(stateTimer); saveWindowState() })
     window.on('closed', () => { clearTimeout(stateTimer) })
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
