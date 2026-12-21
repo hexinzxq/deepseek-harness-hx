@@ -26,3 +26,14 @@ it('keeps the size and drops the position when the screen that held it is gone',
   expect(restoreWindowState({ ...SAVE, x: 4000 }, [SCREEN])).toEqual({ width: 1280, height: 820 })
   expect(restoreWindowState({ ...SAVE, y: -900 }, [SCREEN])).toEqual({ width: 1280, height: 820 })
 })
+
+it('shrinks a window that is larger than the screen it belonged to', () => {
+  const big = { ...SAVE, width: 3000, height: 2000 }
+  expect(restoreWindowState(big, [SCREEN])).toEqual({ width: 1512, height: 982 })
+})
+
+it('clamps to the screen the window overlaps, not the largest one', () => {
+  const second = { x: 1512, y: 0, width: 1024, height: 768 }
+  const onSecond = { ...SAVE, x: 1512 + 100, width: 2000, height: 900 }
+  expect(restoreWindowState(onSecond, [SCREEN, second])).toEqual({ width: 1024, height: 768 })
+})

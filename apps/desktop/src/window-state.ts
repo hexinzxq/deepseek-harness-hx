@@ -66,18 +66,32 @@ export function formatWindowState(bounds: Pick<SavedWindowState, 'x' | 'y' | 'wi
 }
 
 /**
- * Keep the saved size but drop a saved position that no longer overlaps a screen.
+ * Clamp the saved size to the screen that held the window and keep the position only
+ * when a usable corner of the unclamped window still overlaps an attached screen.
  * @param state - State read from disk.
  * @param displays - Work areas of the screens currently attached.
- * @returns Size always; position only when at least a usable corner of the window is on a screen.
+ * @returns The size to apply; the saved position only when it is still usable.
  */
 export function restoreWindowState(state: SavedWindowState, displays: readonly WindowWorkArea[]): RestoredWindowState {
-  const visible = displays.some((area) => {
+  let anchor: WindowWorkArea | undefined
+  let anchorOverlap = 0
+  let largest: WindowWorkArea | undefined
+  for (const area of displays) {
     const overlapX = Math.min(state.x + state.width, area.x + area.width) - Math.max(state.x, area.x)
     const overlapY = Math.min(state.y + state.height, area.y + area.height) - Math.max(state.y, area.y)
-    return overlapX >= VISIBLE_WIDTH && overlapY >= VISIBLE_HEIGHT
-  })
-  return visible
-    ? { x: state.x, y: state.y, width: state.width, height: state.height }
-    : { width: state.width, height: state.height }
+    if (overlapX >= VISIBLE_WIDTH && overlapY >= VISIBLE_HEIGHT) {
+      const overlap = overlapX * overlapY
+      if (anchor === undefined || overlap > anchorOverlap) {
+        anchor = area
+        anchorOverlap = overlap
+      }
+    }
+    if (largest === undefined || area.width * area.height > largest.width * largest.height) largest = area
+  }
+  const screen = anchor ?? largest
+  if (screen === undefined) return { width: state.width, height: state.height }
+  const width = Math.min(state.width, screen.width)
+  const height = Math.min(state.height, screen.height)
+  const kept = anchor !== undefined && width === state.width && height === state.height
+  return kept ? { x: state.x, y: state.y, width, height } : { width, height }
 }

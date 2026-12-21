@@ -130,6 +130,13 @@
 - 实测：dev app 里 `setBounds({220,110,900,640})` 后 50ms `app.quit()` → 文件立刻是 `{"x":220,"y":110,"width":900,"height":640,"maximized":false}` → 再起 dev，`getBounds()` 回 `220,110,900,640`。验完删 window-state.json。
 - 验证：oxlint 0 错、typecheck 过（pre-push）、`vitest apps/desktop/tests` 全过；README 那段补上 close。
 
+## 2026-12-21 午间 窗口尺寸比现在的屏幕大时，裁到屏幕里
+
+- 昨天记住了窗口位置和大小，但 `restoreWindowState` 只检查位置是否还有 80×40 可见，**尺寸照单全收**：外接大屏上拉成 3000×2000，拔掉外屏再开，窗口比笔记本屏还大，右/下半截在外面。全屏（`isFullScreen`）实测在后台 dev app 里 `setFullScreen(true)` 不生效（甚至 `app.focus({steal:true})` 后 `isFocused()` 仍 false），先不做。
+- 改法（`apps/desktop/src/window-state.ts`）：`restoreWindowState` 改成遍历 displays——找重叠面积最大的屏（没重叠就用 workArea 最大的屏）当 `screen`，`width = min(宽, screen.width)`、`height = min(高, screen.height)`；只有「位置仍可见且尺寸没被裁」才保留 x/y，否则丢位置居中。无 displays 时原样返回尺寸。
+- 新用例：3000×2000 在 1512×982 的屏 → `{width:1512,height:982}`；两块屏时按窗口所在的那块裁（1024×768），不按最大屏。
+- 验证：`npx vitest run apps/desktop/tests/window-state.spec.ts` 6 passed；`npx oxlint` 0 错；typecheck 走 pre-push；README 那段改写（position 丢掉 / size 裁到 workArea）。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
