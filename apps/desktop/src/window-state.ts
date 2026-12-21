@@ -66,8 +66,9 @@ export function formatWindowState(bounds: Pick<SavedWindowState, 'x' | 'y' | 'wi
 }
 
 /**
- * Clamp the saved size to the screen that held the window and keep the position only
- * when a usable corner of the unclamped window still overlaps an attached screen.
+ * Clamp the saved size to the screen that held the window and keep the position, moved
+ * the minimum distance needed to sit fully on that screen, when a usable corner
+ * of the unclamped window still overlaps it.
  * @param state - State read from disk.
  * @param displays - Work areas of the screens currently attached.
  * @returns The size to apply; the saved position only when it is still usable.
@@ -92,6 +93,12 @@ export function restoreWindowState(state: SavedWindowState, displays: readonly W
   if (screen === undefined) return { width: state.width, height: state.height }
   const width = Math.min(state.width, screen.width)
   const height = Math.min(state.height, screen.height)
-  const kept = anchor !== undefined && width === state.width && height === state.height
-  return kept ? { x: state.x, y: state.y, width, height } : { width, height }
+  if (anchor === undefined || width !== state.width || height !== state.height) return { width, height }
+  const clamp = (value: number, low: number, high: number): number => Math.min(Math.max(value, low), high)
+  return {
+    x: clamp(state.x, anchor.x, anchor.x + anchor.width - width),
+    y: clamp(state.y, anchor.y, anchor.y + anchor.height - height),
+    width,
+    height,
+  }
 }

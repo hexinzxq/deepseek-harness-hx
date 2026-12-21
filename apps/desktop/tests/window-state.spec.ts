@@ -19,7 +19,7 @@ it('treats a missing, malformed, or too-small state as a first launch', () => {
 
 it('restores the position when it still overlaps an attached screen', () => {
   expect(restoreWindowState(SAVE, [SCREEN])).toEqual({ x: 120, y: 80, width: 1280, height: 820 })
-  expect(restoreWindowState({ ...SAVE, x: -600, y: 100 }, [SCREEN])).toEqual({ x: -600, y: 100, width: 1280, height: 820 })
+  expect(restoreWindowState({ ...SAVE, x: -600, y: 100 }, [SCREEN])).toEqual({ x: 0, y: 100, width: 1280, height: 820 })
 })
 
 it('keeps the size and drops the position when the screen that held it is gone', () => {
@@ -36,4 +36,9 @@ it('clamps to the screen the window overlaps, not the largest one', () => {
   const second = { x: 1512, y: 0, width: 1024, height: 768 }
   const onSecond = { ...SAVE, x: 1512 + 100, width: 2000, height: 900 }
   expect(restoreWindowState(onSecond, [SCREEN, second])).toEqual({ width: 1024, height: 768 })
+})
+
+it('slides a window that hangs off the right or bottom edge back onto the screen', () => {
+  expect(restoreWindowState({ ...SAVE, x: 800 }, [SCREEN])).toEqual({ x: 232, y: 80, width: 1280, height: 820 })
+  expect(restoreWindowState({ ...SAVE, y: 500 }, [SCREEN])).toEqual({ x: 120, y: 162, width: 1280, height: 820 })
 })

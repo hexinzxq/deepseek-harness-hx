@@ -137,6 +137,12 @@
 - 新用例：3000×2000 在 1512×982 的屏 → `{width:1512,height:982}`；两块屏时按窗口所在的那块裁（1024×768），不按最大屏。
 - 验证：`npx vitest run apps/desktop/tests/window-state.spec.ts` 6 passed；`npx oxlint` 0 错；typecheck 走 pre-push；README 那段改写（position 丢掉 / size 裁到 workArea）。
 
+## 2026-12-21 傍晚 只露出一个角的窗口，挪回屏幕里
+
+- 午间把尺寸裁进屏幕后还有个尾巴：位置「还能看见 80×40」就算有效，可窗口可能大半在屏幕右/下外面（大屏上拉宽后换小屏，x=800、宽 1280、屏 1512 → 右边 580px 在外面）。
+- 改法（`apps/desktop/src/window-state.ts`）：只在尺寸没被裁、位置仍可见时保留位置，并把 x/y 夹到 `[screen.x, screen.x + screen.width - width]`（y 同）——挪最小的距离让整窗落在屏内。改了一个旧用例（x=-600 现在回到 0），新增右/下越界两条（800→232、500→162）。
+- 验证：`window-state.spec.ts` 7 passed，`oxlint` 0 错，typecheck 走 pre-push；README 补一句。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
