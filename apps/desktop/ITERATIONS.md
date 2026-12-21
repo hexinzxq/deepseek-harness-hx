@@ -146,4 +146,5 @@
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
-2. 都没动静就看窗口记忆还缺的一块：全屏（`isFullScreen`）退出后重开要不要回全屏——先实测 macOS 的行为再决定改不改；或者翻 `apps/desktop/README.md` 找下一个缺口。
+2. 都没动静：全屏记忆已试过——dev app 在后台 `setFullScreen(true)` 不生效、`app.focus({steal:true})` 后 `isFocused()` 仍 false，验不了，先放下。
+3. 下一个候选：macOS 菜单栏图标（现在只有 Windows 有 Tray，macOS 关窗口后除了热键没有别的入口）——先看 `apps/desktop/src` 里 Tray 的实现和 locale 文案，估一下活。
