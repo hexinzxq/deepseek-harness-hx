@@ -143,6 +143,13 @@
 - 改法（`apps/desktop/src/window-state.ts`）：只在尺寸没被裁、位置仍可见时保留位置，并把 x/y 夹到 `[screen.x, screen.x + screen.width - width]`（y 同）——挪最小的距离让整窗落在屏内。改了一个旧用例（x=-600 现在回到 0），新增右/下越界两条（800→232、500→162）。
 - 验证：`window-state.spec.ts` 7 passed，`oxlint` 0 错，typecheck 走 pre-push；README 补一句。
 
+## 2026-12-22 午间 macOS 菜单栏图标
+
+- 昨天说的候选：Windows 有托盘，macOS 关掉窗口后除了热键没有别的入口。`DesktopTray` 本来只在 `process.platform === 'win32'` 建。
+- 改法：`scripts/render-tray-icon.ts` 加 `trayTemplateSvg`/`renderTrayTemplateEntries`——从 `icon-windows.svg` 的 `tray-glyph` 组抽出唯一的 `<path>`，fill 改黑，viewBox 裁到字形框 `120 230 910 700`，出 `resources/tray-macos.png`（21×16）和 `tray-macos@2x.png`（42×32）（`pnpm run render:tray-icon` 一起出）；`tray.ts` 的 `DesktopTrayOptions` 加 `template?: boolean`，true 时 `image.setTemplateImage(true)`；`main.ts` 在 darwin 也建 tray（dev 用 `resources/tray-macos.png`，打包用 `resourcesPath/tray-macos.png`）；`electron-builder-config.mjs` 给 macOS 也带两张 PNG；README 改。
+- 验证：`tray-icon.spec` 4、`tray.spec` 4、`installer-packaging.spec` 6 全过；`oxlint` 0 错；typecheck 过 pre-push。
+- 真机（dev app，macOS）：System Events 看 `Harness Dev` 的 menu bar 2 有 1 个状态项（39×24，description 状态菜单）；点开菜单是 `打开 DeepSeek Harness` / 分隔符 / `退出 DeepSeek Harness`（中文，locale 生效）；先把窗口 `hide()` 变 false，点第一项后 `isVisible()` 回 true。日志没有 `desktop tray: unavailable`。screencapture 截屏被系统拒，没看上图标长相，只确认了 silhouette 文件是黑鲸鱼。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。

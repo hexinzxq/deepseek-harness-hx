@@ -1320,10 +1320,15 @@ async function main(): Promise<void> {
   }
   refreshApplicationMenu()
   const trayIconPath = development ? join(app.getAppPath(), 'resources', 'tray-windows.ico') : join(process.resourcesPath, 'tray.ico')
-  if (process.platform === 'win32') {
-    // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
+  // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
+  const trayIcon = process.platform === 'win32'
+    ? { iconPath: trayIconPath }
+    : process.platform === 'darwin'
+      ? { iconPath: development ? join(app.getAppPath(), 'resources', 'tray-macos.png') : join(process.resourcesPath, 'tray-macos.png'), template: true }
+      : undefined
+  if (trayIcon !== undefined) {
     try {
-      tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
+      tray = new DesktopTray({ ...trayIcon, locale: currentDesktopLocale,
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
   }

@@ -22,6 +22,19 @@ export const TRAY_ICON_PATHS = {
   output: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)),
 } as const
 
+/** macOS menu bar template bitmaps: 16 pt at 1x and 32 pt for Retina displays. */
+export const TRAY_TEMPLATE_EDGES = [16, 32] as const
+
+/** Vector source and committed outputs of the macOS menu bar template icon. */
+export const TRAY_TEMPLATE_PATHS = {
+  source: fileURLToPath(new URL('../resources/icon-windows.svg', import.meta.url)),
+  output: fileURLToPath(new URL('../resources/tray-macos.png', import.meta.url)),
+  output2x: fileURLToPath(new URL('../resources/tray-macos@2x.png', import.meta.url)),
+} as const
+
+/** The glyph's bounding box in the vector source, used as the template viewBox. */
+const TEMPLATE_VIEWBOX = { x: 120, y: 230, width: 910, height: 700 } as const
+
 /** Coordinate space of the vector source; sharp's SVG density is scaled against it. */
 const SOURCE_EDGE = 1024
 const SOURCE_DENSITY = 72
@@ -109,15 +122,50 @@ export async function renderTrayIconEntries(svg: Buffer, sizes: readonly number[
   })))
 }
 
+/**
+ * Build a black-on-transparent document containing only the whale glyph, the form macOS
+ * menu bar template images expect: the system derives the color from the alpha channel.
+ * @param svg - SVG document with a 1024-unit square viewBox and a `tray-glyph` group.
+ * @returns An SVG document cropped to the glyph bounding box with a black fill.
+ */
+export function trayTemplateSvg(svg: Buffer): Buffer {
+  const source = svg.toString('utf8')
+  const group = /<g id="tray-glyph"[^>]*>([\s\S]*?)<\/g>/.exec(source)?.[1]
+  const path = group?.match(/<path\b[^>]*\/>/)?.[0]
+  if (path === undefined) throw new Error('tray icon: SVG requires a tray-glyph path')
+  const { x, y, width, height } = TEMPLATE_VIEWBOX
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" viewBox="${String(x)} ${String(y)} ${String(width)} ${String(height)}">${path.replace(/\sfill="[^"]*"/g, ' fill="#000000"')}</svg>`)
+}
+
+/**
+ * Rasterize the macOS template glyph at each menu bar scale.
+ * @param svg - SVG document with a `tray-glyph` group.
+ * @param edges - Target bitmap heights in points.
+ * @returns PNG streams in the given order.
+ */
+export async function renderTrayTemplateEntries(svg: Buffer, edges: readonly number[] = TRAY_TEMPLATE_EDGES): Promise<Buffer[]> {
+  const template = trayTemplateSvg(svg)
+  const { width, height } = TEMPLATE_VIEWBOX
+  return Promise.all(edges.map(async (edge) => {
+    const targetWidth = Math.round(width * edge / height)
+    return sharp(template, { density: SOURCE_DENSITY * edge / height }).resize(targetWidth, edge).png().toBuffer()
+  }))
+}
+
 function pngDimensions(png: Buffer): { width: number; height: number } {
   if (png.length < 24 || !png.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) throw new Error('tray icon: bitmap is not a PNG stream')
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
 async function main(): Promise<void> {
-  const entries = await renderTrayIconEntries(await readFile(TRAY_ICON_PATHS.source))
+  const source = await readFile(TRAY_ICON_PATHS.source)
+  const entries = await renderTrayIconEntries(source)
   await writeFile(TRAY_ICON_PATHS.output, packIco(entries))
   console.info(`tray icon: wrote ${TRAY_ICON_PATHS.output} with ${entries.map(entry => String(entry.size)).join(', ')} px bitmaps`)
+  const templates = await renderTrayTemplateEntries(source)
+  await writeFile(TRAY_TEMPLATE_PATHS.output, templates[0]!)
+  await writeFile(TRAY_TEMPLATE_PATHS.output2x, templates[1]!)
+  console.info(`tray icon: wrote ${TRAY_TEMPLATE_PATHS.output} and ${TRAY_TEMPLATE_PATHS.output2x}`)
 }
 
 if (process.argv[1] !== undefined && import.meta.filename === resolve(process.argv[1])) await main()

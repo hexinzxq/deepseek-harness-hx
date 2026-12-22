@@ -60,12 +60,15 @@ describe('installer preparation preserves application dependencies', () => {
       const aboutIcon = config.extraResources.find(resource => resource.to === 'icon.png')
       expect(aboutIcon).toBeDefined()
       expect(readFileSync(aboutIcon!.from)).toEqual(readFileSync(new URL('../resources/icon-windows.png', import.meta.url)))
-      // Only the Windows package carries the tray bitmaps; macOS keeps the Dock.
+      // Windows carries the ICO tray bitmaps; macOS carries the template PNG pair.
       const trayIcon = config.extraResources.find(resource => resource.to === 'tray.ico')
+      const trayTemplate: { from: string } | undefined = config.extraResources.find((resource: { to: string }) => resource.to === 'tray-macos.png')
       if (platform === 'win32') {
         expect(readFileSync(trayIcon!.from)).toEqual(readFileSync(new URL('../resources/tray-windows.ico', import.meta.url)))
+        expect(trayTemplate).toBeUndefined()
       } else {
         expect(trayIcon).toBeUndefined()
+        expect(readFileSync(trayTemplate!.from)).toEqual(readFileSync(new URL('../resources/tray-macos.png', import.meta.url)))
       }
       const packager = new Packager({ projectDir: tmpdir() })
       // A foreign source-build target avoids rebuilding modules; the real dependency ownership decision still runs.

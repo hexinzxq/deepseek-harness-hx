@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { packIco, TRAY_ICON_PATHS, TRAY_ICON_SIZES, unpackIco, type IcoEntry } from '../scripts/render-tray-icon.ts'
+import { packIco, TRAY_ICON_PATHS, TRAY_ICON_SIZES, TRAY_TEMPLATE_PATHS, trayTemplateSvg, unpackIco, type IcoEntry } from '../scripts/render-tray-icon.ts'
 
 /** Smallest valid-looking PNG stream: signature plus an IHDR chunk declaring the given edge. */
 function pngStub(width: number, height = width): Buffer {
@@ -40,4 +40,14 @@ describe('tray icon packaging', () => {
     expect(entries.map(entry => entry.size)).toEqual([...TRAY_ICON_SIZES])
     for (const entry of entries) expect(entry.png.length).toBeGreaterThan(100)
   })
+})
+
+it('ships black template glyphs for the macOS menu bar at 1x and 2x', () => {
+  const one = readFileSync(TRAY_TEMPLATE_PATHS.output)
+  const two = readFileSync(TRAY_TEMPLATE_PATHS.output2x)
+  expect([one.readUInt32BE(16), one.readUInt32BE(20)]).toEqual([21, 16])
+  expect([two.readUInt32BE(16), two.readUInt32BE(20)]).toEqual([42, 32])
+  const template = trayTemplateSvg(readFileSync(TRAY_TEMPLATE_PATHS.source)).toString('utf8')
+  expect(template).toContain('fill="#000000"')
+  expect(template).not.toContain('id="tray-glyph"')
 })

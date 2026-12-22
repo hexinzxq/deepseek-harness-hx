@@ -1,12 +1,14 @@
-/** Windows system tray: the always-present way back to a hidden window and the explicit quit entry. */
+/** Tray (Windows notification area) or menu bar extra (macOS): the way back to a hidden window and the quit entry. */
 
 import { Menu, nativeImage, Tray } from 'electron'
 import type { DesktopLocale } from './locale.ts'
 
 /** Main-process actions the tray triggers; both run the same paths as the window and application menu. */
 export interface DesktopTrayOptions {
-  /** Multi-size ICO rendered by `scripts/render-tray-icon.ts`; Windows picks the bitmap for the display scale. */
+  /** Icon rendered by `scripts/render-tray-icon.ts`: a multi-size ICO on Windows, a template PNG on macOS. */
   readonly iconPath: string
+  /** Mark the image as a template so macOS tints it to match the menu bar. */
+  readonly template?: boolean
   readonly locale: () => DesktopLocale
   /** Show and focus the primary window. */
   readonly open: () => void
@@ -20,7 +22,9 @@ export class DesktopTray {
 
   /** @param options - Icon path, locale reader, and the open and quit actions. */
   constructor(private readonly options: DesktopTrayOptions) {
-    const tray = new Tray(nativeImage.createFromPath(options.iconPath))
+    const image = nativeImage.createFromPath(options.iconPath)
+    if (options.template === true) image.setTemplateImage(true)
+    const tray = new Tray(image)
     this.tray = tray
     tray.on('click', () => { options.open() })
     this.relabel()
