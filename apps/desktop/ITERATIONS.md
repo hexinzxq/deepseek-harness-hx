@@ -157,6 +157,10 @@
 - 改法：`README.zh.md` 补窗口状态段、把托盘句改成「Windows 托盘 / macOS 菜单栏图标 + 单击开菜单 + 模板字形」、退出入口列表加 macOS 菜单栏图标、渲染器句加 macOS 模板、补 globalShortcut 段；英文把末尾那句换成 macOS 模板图说明；`--write` 重记 `README.i18n.yaml` 3 节哈希。
 - 验证：targeted pairing 1 对一致；全量 1496 对全一致；`verify-md-wrap` 3096 文件无硬折行；oxlint/vitest 不涉（纯 md）。
 
+## 2026-12-22 收口
+
+- 当天 2 个提交：`4c7140c2` macOS 菜单栏图标、`4e5df75a` 中文 README 配对补课。`origin/desktop_dev` 齐平、工作区干净、无残留进程（dev app 已 `--stop`）；fork Actions 关，`gh run list` 无结果，CI 只能标「无法确认」；本地 typecheck / oxlint / vitest 全过。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
