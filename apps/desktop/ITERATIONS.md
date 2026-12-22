@@ -150,8 +150,15 @@
 - 验证：`tray-icon.spec` 4、`tray.spec` 4、`installer-packaging.spec` 6 全过；`oxlint` 0 错；typecheck 过 pre-push。
 - 真机（dev app，macOS）：System Events 看 `Harness Dev` 的 menu bar 2 有 1 个状态项（39×24，description 状态菜单）；点开菜单是 `打开 DeepSeek Harness` / 分隔符 / `退出 DeepSeek Harness`（中文，locale 生效）；先把窗口 `hide()` 变 false，点第一项后 `isVisible()` 回 true。日志没有 `desktop tray: unavailable`。screencapture 截屏被系统拒，没看上图标长相，只确认了 silhouette 文件是黑鲸鱼。
 
+## 2026-12-22 傍晚 中文 README 补到跟英文一致（配对门禁红了）
+
+- 翻文档时跑 `npx tsx scripts/verify-translation-pairing.ts apps/desktop/README.md` → 3 节 out of sync：`application-overview`（窗口状态段）、`closing-the-window-and-quitting`（托盘/菜单栏）、`low-level-development-overrides`（globalShortcut 段）— 这几天只改了英文 README，从没同步 `README.zh.md`。
+- 还有一句漏网：英文托盘段落末尾仍写 `macOS ships no menu bar icon.`，与这轮新加的菜单栏图标自相矛盾。
+- 改法：`README.zh.md` 补窗口状态段、把托盘句改成「Windows 托盘 / macOS 菜单栏图标 + 单击开菜单 + 模板字形」、退出入口列表加 macOS 菜单栏图标、渲染器句加 macOS 模板、补 globalShortcut 段；英文把末尾那句换成 macOS 模板图说明；`--write` 重记 `README.i18n.yaml` 3 节哈希。
+- 验证：targeted pairing 1 对一致；全量 1496 对全一致；`verify-md-wrap` 3096 文件无硬折行；oxlint/vitest 不涉（纯 md）。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
-2. 都没动静：全屏记忆已试过——dev app 在后台 `setFullScreen(true)` 不生效、`app.focus({steal:true})` 后 `isFocused()` 仍 false，验不了，先放下。
-3. 下一个候选：macOS 菜单栏图标（现在只有 Windows 有 Tray，macOS 关窗口后除了热键没有别的入口）——先看 `apps/desktop/src` 里 Tray 的实现和 locale 文案，估一下活。
+2. 都没动静：翻 `apps/desktop/src` 与 README 对不上的地方——今天就是翻 README 翻出配对门禁红的（`verify-translation-pairing.ts apps/desktop/README.md`），看看还有没有别的文档漏项。
+3. 顺手：`apps/desktop/src/main.ts:829` 那条 `eslint-disable-next-line no-unnecessary-condition` 现在 unused（lint warning），可以删掉那一行再跑 lint 确认。
