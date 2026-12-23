@@ -176,6 +176,10 @@
 - 测试：新增 `packages/client/ui-settings-general/tests/login-item-row.client.spec.tsx` 3 条（读状态并切换、写失败保留原值并显示错误、读失败显示关）；`npx vitest run packages/client/ui-settings-general/tests` 13 files 129 passed；新 spec 3 passed；`npx tsx scripts/build.ts --scope typecheck` 5 gates 过；`verify-client-ui-i18n` 1511 files 绿；`verify-md-wrap` 3096 files 过。
 - 没做：真机上点一次开关看系统登录项真变了没（dev app 的登录项名可能是 Electron，别被吓到）。
 
+## 2026-12-23 收口
+
+- 当天 2 个提交：`b377cd34` 修 macOS 打包测试（多两个托盘 PNG 后 extraResources 变 4 条）、`7a930a72` 设置页「登录时启动」开关。`origin/desktop_dev` 齐平、工作区干净；fork Actions 关、`gh run list` 无结果，CI 无法确认；本地 settings-general 129 + 新 spec 3 测试、typecheck 5 gates、client i18n、README pairing、md-wrap 全过。
+
 ## 明天第一件事
 
 1. 真机开 dev app（`./apps/desktop/scripts/dev-desktop.sh --build`）→ General → Interaction 点一下「登录时启动」→ 再打开一次设置看开关还在不在，并 `osascript` 或「系统设置 → 通用 → 登录项」确认真有/没了。
