@@ -75,6 +75,14 @@ function createProductApi(): DshDesktopProductApi {
         return () => { ipcRenderer.off(DESKTOP_IPC.globalShortcutChanged, handle) }
       },
     },
+    ...(process.platform === 'darwin' || process.platform === 'win32'
+      ? {
+        loginItem: {
+          get: () => ipcRenderer.invoke(DESKTOP_IPC.loginItemGet) as Promise<boolean>,
+          set: (enabled: boolean) => ipcRenderer.invoke(DESKTOP_IPC.loginItemSet, enabled) as Promise<void>,
+        },
+      }
+      : {}),
     textures: createSharedTextureClientExport(ipcRenderer),
     updates: {
       channels: {

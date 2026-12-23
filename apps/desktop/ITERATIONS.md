@@ -169,8 +169,14 @@
 - 验证：`macos-signature.spec.ts` 17 passed；全量 desktop 2125 passed / 31 skipped；staged-config oxlint 0 错。
 - 信号：dev userData 的 `desktop/settings.json` 里没有 `globalShortcut`（用户还没改过唤起键 / 没按过？看不出来）；phone_link 没查。
 
+## 2026-12-23 傍晚 设置页加「登录时启动」开关
+
+- 由头：翻 `packages/client/ui-settings-general/src/client/index.ts` 的 `desktop-summon-key` 行——General → Interaction 有唤起键、没有开机自启。用 Electron 的 `app.getLoginItemSettings().openAtLogin` / `app.setLoginItemSettings({ openAtLogin })`，只 Windows/macOS 暴露（Linux 无登录项，行直接不显示），不存 `settings.json`。
+- 改法：`packages/client/ui-settings-general/src/types.ts` 新 `DesktopLoginItemBridge { get(): Promise<boolean>; set(enabled: boolean): Promise<void> }`；`apps/desktop/src/ipc.ts` 加通道 `dsh-desktop:login-item-get` / `dsh-desktop:login-item-set` 与 `DshDesktopProductApi.loginItem?`；`preload-app.ts` 仅 `process.platform === 'darwin' || 'win32'` 时暴露；`main.ts` 在 `setAsDefaultProtocolClient` 前加两个 `ipcMain.handle`（都 `assertProductSender(event)`，set 校验 boolean 否则 TypeError）；新组件 `packages/client/ui-settings-general/src/client/LoginItemRow.tsx` + `LoginItemRow.module.css`，注册进 `settings.general.group.interaction.item`（id `desktop-login-item`, order 101, locale NS）；`locales.ts` 八种语言各 3 个 key（`desktop.loginItem.title/description/failed`）；`apps/desktop/README.md` 与 `README.zh.md` 的 local-desktop-settings 节各加一段并 `verify-translation-pairing.ts --write`。
+- 测试：新增 `packages/client/ui-settings-general/tests/login-item-row.client.spec.tsx` 3 条（读状态并切换、写失败保留原值并显示错误、读失败显示关）；`npx vitest run packages/client/ui-settings-general/tests` 13 files 129 passed；新 spec 3 passed；`npx tsx scripts/build.ts --scope typecheck` 5 gates 过；`verify-client-ui-i18n` 1511 files 绿；`verify-md-wrap` 3096 files 过。
+- 没做：真机上点一次开关看系统登录项真变了没（dev app 的登录项名可能是 Electron，别被吓到）。
+
 ## 明天第一件事
 
-1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
-2. 都没动静：翻 `apps/desktop/src` 与 README 对不上的地方——今天就是翻 README 翻出配对门禁红的（`verify-translation-pairing.ts apps/desktop/README.md`），看看还有没有别的文档漏项。
-3. 顺手：`apps/desktop/src/main.ts:829` 那条 `eslint-disable-next-line no-unnecessary-condition` 现在 unused（lint warning），可以删掉那一行再跑 lint 确认。
+1. 真机开 dev app（`./apps/desktop/scripts/dev-desktop.sh --build`）→ General → Interaction 点一下「登录时启动」→ 再打开一次设置看开关还在不在，并 `osascript` 或「系统设置 → 通用 → 登录项」确认真有/没了。
+2. 再看两件等用户的事：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `completed`。

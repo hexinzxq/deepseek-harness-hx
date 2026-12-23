@@ -78,6 +78,17 @@ export type DesktopGlobalShortcutChange =
   | { readonly kind: 'applied'; readonly accelerator: string | null }
   | { readonly kind: 'failed'; readonly reason: 'taken' | 'invalid' | 'write' }
 
+/** Shell-owned startup registration; the operating-system login item stays in Electron. */
+export interface DesktopLoginItemBridge {
+  /** @returns whether Desktop opens automatically at login on this machine. */
+  get(): Promise<boolean>
+  /**
+   * @param enabled - whether Desktop should open at login.
+   * @returns resolves after the operating-system login item was updated.
+   */
+  set(enabled: boolean): Promise<void>
+}
+
 /** Shell-owned system-wide summon keystroke; registration stays in Electron. */
 export interface DesktopGlobalShortcutBridge {
   /** @returns the active accelerator, or null when no summon key is registered. */

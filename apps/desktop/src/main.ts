@@ -1677,6 +1677,16 @@ async function main(): Promise<void> {
     return change
   })
 
+  ipcMain.handle(DESKTOP_IPC.loginItemGet, (event): boolean => {
+    assertProductSender(event)
+    return app.getLoginItemSettings().openAtLogin
+  })
+  ipcMain.handle(DESKTOP_IPC.loginItemSet, (event, enabled: unknown): void => {
+    assertProductSender(event)
+    if (typeof enabled !== 'boolean') throw new TypeError('login item state must be a boolean')
+    app.setLoginItemSettings({ openAtLogin: enabled })
+  })
+
   if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
   app.on('open-url', (event, url) => {
     event.preventDefault()

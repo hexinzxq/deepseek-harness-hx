@@ -36,10 +36,11 @@ import { compareGroupOrder } from './group-order.ts'
 import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
-import type { DesktopGlobalShortcutBridge, DesktopUpdateBridge } from '../types.ts'
+import type { DesktopGlobalShortcutBridge, DesktopLoginItemBridge, DesktopUpdateBridge } from '../types.ts'
 import { DesktopChannelSource, type DesktopChannelSnapshot } from './desktop-channel-source.ts'
 import { DesktopChannelRow, DesktopChannelToast } from './DesktopChannelRow.tsx'
 import { SummonKeyRow } from './SummonKeyRow.tsx'
+import { LoginItemRow } from './LoginItemRow.tsx'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
 import { CloseLabel, HeaderContent, TriggerContent } from './chrome.tsx'
 import { GeneralSection, type GeneralSectionInjected } from './GeneralSection.tsx'
@@ -121,7 +122,12 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-general: dictionaries')
   const connection = ctx.get('connection') as ConnectionHandle
   const carrier = (globalThis as typeof globalThis & {
-    dshDesktop?: { protocolVersion: number; updates?: DesktopUpdateBridge; globalShortcut?: DesktopGlobalShortcutBridge }
+    dshDesktop?: {
+      protocolVersion: number
+      updates?: DesktopUpdateBridge
+      globalShortcut?: DesktopGlobalShortcutBridge
+      loginItem?: DesktopLoginItemBridge
+    }
   }).dshDesktop
   const desktopUpdate = new DesktopUpdateSource(carrier?.protocolVersion === 1 ? carrier.updates : undefined)
   ctx.effect(() => () => { desktopUpdate.dispose() }, 'ui-settings-general: desktop update carrier')
@@ -135,6 +141,16 @@ export function apply(ctx: ClientContext): void {
         subscribe: (listener: (accelerator: string | null) => void) => shortcutBridge.subscribe(listener),
       }),
     }, SummonKeyRow))
+  }
+  const loginItemBridge = carrier?.protocolVersion === 1 ? carrier.loginItem : undefined
+  if (loginItemBridge !== undefined) {
+    ctx.slots.inject('settings.general.group.interaction.item', () => ctx.slots.register({
+      name: 'settings.general.group.interaction.item', id: 'desktop-login-item', order: 101, locale: NS,
+      inject: () => ({
+        get: () => loginItemBridge.get(),
+        set: (enabled: boolean) => loginItemBridge.set(enabled),
+      }),
+    }, LoginItemRow))
   }
   const channelBridge = carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
   if (channelBridge !== undefined) {

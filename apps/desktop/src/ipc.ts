@@ -2,8 +2,8 @@ import type { DesktopFileActions } from '@deepseek-ai/dsh-client-ui-file-actions
 /** Typed preload operations exposed only by the Electron shell. */
 
 export type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
-import type { DesktopChannelBridge, DesktopChannelState, DesktopGlobalShortcutBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
-export type { DesktopGlobalShortcutChange, DesktopGlobalShortcutBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
+import type { DesktopChannelBridge, DesktopChannelState, DesktopGlobalShortcutBridge, DesktopLoginItemBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
+export type { DesktopGlobalShortcutChange, DesktopGlobalShortcutBridge, DesktopLoginItemBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
@@ -40,6 +40,8 @@ export const DESKTOP_IPC = {
   globalShortcutGet: 'dsh-desktop:global-shortcut-get',
   globalShortcutSet: 'dsh-desktop:global-shortcut-set',
   globalShortcutChanged: 'dsh-desktop:global-shortcut-changed',
+  loginItemGet: 'dsh-desktop:login-item-get',
+  loginItemSet: 'dsh-desktop:login-item-set',
   updatesChannelSet: 'dsh-desktop:updates-channel-set',
   updatesChannelChanged: 'dsh-desktop:updates-channel-changed',
   updatesStatus: 'dsh-desktop:updates-status',
@@ -116,6 +118,8 @@ export interface DshDesktopProductApi {
    */
   readonly textures: SharedTextureClientExport
   readonly globalShortcut: DesktopGlobalShortcutBridge
+  /** Absent on platforms without a per-application login item. */
+  readonly loginItem?: DesktopLoginItemBridge
   readonly updates: {
     readonly channels: DesktopChannelBridge
     status(): Promise<DesktopUpdatePresentation>
