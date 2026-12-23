@@ -161,6 +161,14 @@
 
 - 当天 2 个提交：`4c7140c2` macOS 菜单栏图标、`4e5df75a` 中文 README 配对补课。`origin/desktop_dev` 齐平、工作区干净、无残留进程（dev app 已 `--stop`）；fork Actions 关，`gh run list` 无结果，CI 只能标「无法确认」；本地 typecheck / oxlint / vitest 全过。
 
+## 2026-12-23 午间 昨天加托盘 PNG 漏改了一条打包测试
+
+- 按昨天记的「明天第一件事」跑了一遍全量 `npx vitest run apps/desktop/tests`：2124 passed / 1 failed —— `macos-signature.spec.ts` 的 `loads release identifiers from the environment and requires code signing` 断言 `config.extraResources` 长度为 2，加了 `tray-macos.png` / `tray-macos@2x.png` 后变成 4。昨天只跑了 `installer-packaging.spec` / `tray*.spec`，没跑全量，所以漏了。
+- 改法：断言改成按顺序比 `to` 四个条目（`runtime`, `icon.png`, `tray-macos.png`, `tray-macos@2x.png`），保留原来对 `runtime` 的 `from` 检查。
+- 顺手：`apps/desktop/src/main.ts:829` 那条 `eslint-disable-next-line @typescript-eslint/no-unnecessary-condition` 在 staged 配置下报 unused（普通 oxlint 不报，所以之前没看见）→ 删掉，留一行普通注释。
+- 验证：`macos-signature.spec.ts` 17 passed；全量 desktop 2125 passed / 31 skipped；staged-config oxlint 0 错。
+- 信号：dev userData 的 `desktop/settings.json` 里没有 `globalShortcut`（用户还没改过唤起键 / 没按过？看不出来）；phone_link 没查。
+
 ## 明天第一件事
 
 1. 先看两件等用户的事有没有动静：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `status completed`。
