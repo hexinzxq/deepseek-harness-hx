@@ -303,7 +303,7 @@ macOS 在安装准备阶段等待产品主窗口退出全屏，再显示重启�
 
 [壳层配置决策](../../.agents/notes/implemented/architecture/2026-10-08-desktop-shell-configuration.zh.md)说明独立于 Host 的配置归属，以及评估现有设置迁移的标准。
 
-通用 → 交互里的**登录时启动**只在 Windows 和 macOS 出现。它读写操作系统里这个应用的登录项（`app.getLoginItemSettings().openAtLogin` 与 `app.setLoginItemSettings({ openAtLogin })`），不往 `settings.json` 存偏好；平台没有登录项时不显示这一行。写入失败时开关不变，并显示一行错误。
+通用 → 交互里的**登录时启动**只在 Windows 和 macOS 出现。它读写操作系统里这个应用的登录项（`app.getLoginItemSettings().openAtLogin` 与 `app.setLoginItemSettings({ openAtLogin })`），不往 `settings.json` 存偏好；平台没有登录项时不显示这一行。写完以后 Desktop 会再读一遍登录项：有些 macOS 拒绝（例如未签名的开发包）Electron 不报错，状态没变就当作写入失败。写入失败时开关不变，并显示一行错误。
 
 Electron 主进程在启动时读取一次 `app.getPath('userData')/desktop/settings.json`，独立于 Host 和 Cordis 配置。打包应用默认路径为 Windows 的 `%APPDATA%\@deepseek-ai\dsh-desktop\desktop\settings.json` 和 macOS 的 `~/Library/Application Support/@deepseek-ai/dsh-desktop/desktop/settings.json`。开发模式使用启动器打印的 `userData` 路径。`DSH_HOME` 不改变此文件的位置。
 

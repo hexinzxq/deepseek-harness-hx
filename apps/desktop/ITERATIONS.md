@@ -180,7 +180,15 @@
 
 - 当天 2 个提交：`b377cd34` 修 macOS 打包测试（多两个托盘 PNG 后 extraResources 变 4 条）、`7a930a72` 设置页「登录时启动」开关。`origin/desktop_dev` 齐平、工作区干净；fork Actions 关、`gh run list` 无结果，CI 无法确认；本地 settings-general 129 + 新 spec 3 测试、typecheck 5 gates、client i18n、README pairing、md-wrap 全过。
 
+## 2026-12-24 午间 真机点「登录时启动」：macOS 静默拒绝，改成写后回读
+
+- 按昨天记的第一件事开 dev app（`dev-desktop.sh --build`，web 50835，main inspector 9229）：用 `BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.dshDesktop.loginItem.set(true)")` 真调一次。Preload 通道通了，但 `app.getLoginItemSettings()` 前后都是 `{"status":"not-found","openAtLogin":false}`，等几分钟不变，`osascript` 登录项列表还是只有 豆包、夸克 → macOS 对未签名 / 不在 Applications 里的 dev bundle 静默拒绝，`setLoginItemSettings` 不抛错。
+- 改法：`apps/desktop/src/main.ts` 的 `loginItemSet` handler 在 `app.setLoginItemSettings({ openAtLogin: enabled })` 后回读 `app.getLoginItemSettings().openAtLogin`，跟 `enabled` 不一致就 `throw new Error(\`the login item stayed disabled after asking for enabled\`)` → 渲染器 catch 到，开关回弹并显示错误行。
+- 验证：`pnpm run build:artifacts` 后重起 dev app，再调 `window.dshDesktop.loginItem.set(true)` 得到 `Error invoking remote method 'dsh-desktop:login-item-set': Error: the login item stayed disabled after asking for enabled`；`build.ts --scope typecheck` 5 gates 过；README 双语补上回读句、重记 pairing。
+- 还没确认：打包/签名后的 app 里能不能真注册登录项（dev 包不行）。
+
 ## 明天第一件事
 
-1. 真机开 dev app（`./apps/desktop/scripts/dev-desktop.sh --build`）→ General → Interaction 点一下「登录时启动」→ 再打开一次设置看开关还在不在，并 `osascript` 或「系统设置 → 通用 → 登录项」确认真有/没了。
-2. 再看两件等用户的事：`apps/desktop/.desktop-dev/electron-user-data/desktop/settings.json` 里有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `completed`。
+1. 打包一份装到 /Applications，点一下开关，确认 `openAtLogin` 真变 true 且重开还在。
+2. 再看两件等用户的事：`.desktop-dev/electron-user-data/desktop/settings.json` 有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `completed`。
+3. 别忘停 dev app 进程。

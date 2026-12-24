@@ -1685,6 +1685,12 @@ async function main(): Promise<void> {
     assertProductSender(event)
     if (typeof enabled !== 'boolean') throw new TypeError('login item state must be a boolean')
     app.setLoginItemSettings({ openAtLogin: enabled })
+    // Electron reports some macOS refusals, such as an unsigned or unpackaged
+    // bundle, by returning without an error and leaving the login item unchanged.
+    const applied = app.getLoginItemSettings().openAtLogin
+    if (applied !== enabled) {
+      throw new Error(`the login item stayed ${applied ? 'enabled' : 'disabled'} after asking for ${enabled ? 'enabled' : 'disabled'}`)
+    }
   })
 
   if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
