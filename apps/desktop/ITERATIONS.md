@@ -187,8 +187,15 @@
 - 验证：`pnpm run build:artifacts` 后重起 dev app，再调 `window.dshDesktop.loginItem.set(true)` 得到 `Error invoking remote method 'dsh-desktop:login-item-set': Error: the login item stayed disabled after asking for enabled`；`build.ts --scope typecheck` 5 gates 过；README 双语补上回读句、重记 pairing。
 - 还没确认：打包/签名后的 app 里能不能真注册登录项（dev 包不行）。
 
+## 2026-12-24 傍晚 登录项读写抽成 login-item.ts，补 3 条测试
+
+- 午间那段「写后回读」直接塞在 `main.ts` 的 `loginItemSet` handler 里，测试碰不到。抽成 `apps/desktop/src/login-item.ts`：`LoginItemHost { getLoginItemSettings(): { openAtLogin: boolean }; setLoginItemSettings(settings: { openAtLogin: boolean }): void }`、`readLoginItem(host)`、`writeLoginItem(host, enabled)`（写后回读，不一致就抛 `the login item stayed … after asking for …`）；`main.ts` 两个 handler 改成调它们。
+- 新增 `apps/desktop/tests/login-item.spec.ts` 3 条：读、写并确认、写后状态没变时抛错。
+- 验证：`npx vitest run apps/desktop/tests/login-item.spec.ts` 3 passed；oxlint（staged 配置）0 warnings 0 errors；`build.ts --scope typecheck` 5 gates 过。
+- 行为没变（午间已在 dev app 里实测过报错路径），只是可测了。
+
 ## 明天第一件事
 
-1. 打包一份装到 /Applications，点一下开关，确认 `openAtLogin` 真变 true 且重开还在。
-2. 再看两件等用户的事：`.desktop-dev/electron-user-data/desktop/settings.json` 有没有 `globalShortcut`；`phone_link` 的 pair-check 是否 `completed`。
+1. 打包一份装到 /Applications，点一下开关，确认 `openAtLogin` 真变 true 且重开还在（dev 包验不了这条路）。
+2. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下；批了就看 `~/.dsh-phone-link` / pair-check 是否 `completed`。
 3. 别忘停 dev app 进程。

@@ -72,6 +72,7 @@ import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.t
 import { readDesktopRuntime } from './runtime-tree.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
+import { readLoginItem, writeLoginItem } from './login-item.ts'
 import { installGlobalShortcut, resolveGlobalShortcut } from './global-shortcut.ts'
 import { DesktopSettingsFile, readGlobalShortcutPreference } from './settings-file.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
@@ -1679,18 +1680,12 @@ async function main(): Promise<void> {
 
   ipcMain.handle(DESKTOP_IPC.loginItemGet, (event): boolean => {
     assertProductSender(event)
-    return app.getLoginItemSettings().openAtLogin
+    return readLoginItem(app)
   })
   ipcMain.handle(DESKTOP_IPC.loginItemSet, (event, enabled: unknown): void => {
     assertProductSender(event)
     if (typeof enabled !== 'boolean') throw new TypeError('login item state must be a boolean')
-    app.setLoginItemSettings({ openAtLogin: enabled })
-    // Electron reports some macOS refusals, such as an unsigned or unpackaged
-    // bundle, by returning without an error and leaving the login item unchanged.
-    const applied = app.getLoginItemSettings().openAtLogin
-    if (applied !== enabled) {
-      throw new Error(`the login item stayed ${applied ? 'enabled' : 'disabled'} after asking for ${enabled ? 'enabled' : 'disabled'}`)
-    }
+    writeLoginItem(app, enabled)
   })
 
   if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
