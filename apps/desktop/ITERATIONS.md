@@ -194,6 +194,11 @@
 - 验证：`npx vitest run apps/desktop/tests/login-item.spec.ts` 3 passed；oxlint（staged 配置）0 warnings 0 errors；`build.ts --scope typecheck` 5 gates 过。
 - 行为没变（午间已在 dev app 里实测过报错路径），只是可测了。
 
+## 2026-12-24 收口
+
+- 当天 2 个提交：`9ac20c4c` 登录项写后回读（dev 包静默拒绝会变成报错）、`9e6c93d8` 把登录项读写抽成 login-item.ts 并补 3 条测试。`origin/desktop_dev` 齐平、工作区干净、无残留下进程；fork Actions 关，`gh run list` 无结果，CI 无法确认。
+- 用户还在试手机配对：Web 版入口 `http://192.168.31.160:3099/?token=…`（桌面设置里没有「远程连接」项——桌面窗口不显示这一节）；`~/.dsh/storages/remote_config` 还是 12-17 的，没看到新批准。
+
 ## 明天第一件事
 
 1. 打包一份装到 /Applications，点一下开关，确认 `openAtLogin` 真变 true 且重开还在（dev 包验不了这条路）。
