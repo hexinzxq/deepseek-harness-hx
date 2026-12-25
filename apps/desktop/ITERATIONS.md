@@ -199,8 +199,16 @@
 - 当天 2 个提交：`9ac20c4c` 登录项写后回读（dev 包静默拒绝会变成报错）、`9e6c93d8` 把登录项读写抽成 login-item.ts 并补 3 条测试。`origin/desktop_dev` 齐平、工作区干净、无残留下进程；fork Actions 关，`gh run list` 无结果，CI 无法确认。
 - 用户还在试手机配对：Web 版入口 `http://192.168.31.160:3099/?token=…`（桌面设置里没有「远程连接」项——桌面窗口不显示这一节）；`~/.dsh/storages/remote_config` 还是 12-17 的，没看到新批准。
 
+## 2026-12-25 午间 打包装进 /Applications 验登录项：真能注册
+
+- 由头：昨天 dev 包调 `loginItem.set(true)` 后 macOS 静默不注册（`status: not-found`），得用打包进 /Applications 的 app 验。
+- 打包：`pnpm run package:desktop:mac:arm64:unsigned` 踩两坑——(1) shared-texture 的 clang++ 找不到 `algorithm`，要 `export CPLUS_INCLUDE_PATH=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1`；(2) builder 自己 ad-hoc 签被 iCloud 属性打断 → `apps/desktop/scripts/electron-builder-config.mjs` 里 unsigned 的 `identity` 改成 `null`（phone_link 分支 `0032ecbb` 修过，desktop_dev 没有，这次补上）。产物 `apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/DeepSeek Harness.app`。
+- 装到 /Applications 验：`ditto` 到 /tmp → `xattr -cr` → `codesign --force --deep --sign -` → `codesign --verify --deep --strict` 过 → 拷到 `/Applications/DeepSeek Harness Test.app`（没碰正式安装的 0.3.0-rc.4），隔离 `--user-data-dir=/tmp/dsh-pkg-1225-userdata` + dev 的 `DSH_HOME`，带 `--inspect=127.0.0.1:9229` 启动（日志有 `global shortcut Alt+Command+Space registered`、`dsh web: http://127.0.0.1:55445/?token=…`）。
+- 结果：inspector 调 `window.dshDesktop.loginItem.set(true)` → `app.getLoginItemSettings()` 从 `{"status":"not-found","openAtLogin":false}` 变 `{"status":"enabled","openAtLogin":true}`；再 `set(false)` → `{"status":"not-registered","openAtLogin":false}`。**打包且放 /Applications 的 app 能注册也能注销 → 桌面那个开关这条路是通的。**
+- 收尾：`pkill -f "DeepSeek Harness Test.app"`，测试 app 移回 /tmp；正式安装的 app 没动。没做：重启后是否真自启。
+
 ## 明天第一件事
 
-1. 打包一份装到 /Applications，点一下开关，确认 `openAtLogin` 真变 true 且重开还在（dev 包验不了这条路）。
-2. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下；批了就看 `~/.dsh-phone-link` / pair-check 是否 `completed`。
+1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
+2. 桌面端下一步：把 `apps/desktop/ITERATIONS.md` 里 `明天第一件事` 换成 12-26 的；别再动 /Applications 里正式安装的 0.3.0-rc.4。
 3. 别忘停 dev app 进程。
