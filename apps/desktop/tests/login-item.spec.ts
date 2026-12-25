@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { readLoginItem, writeLoginItem, type LoginItemHost } from '../src/login-item.ts'
+import { readLoginItem, startsHiddenAtLogin, writeLoginItem, type LoginItemHost } from '../src/login-item.ts'
 
 function host(initial: boolean, recorded?: boolean) {
   let state = initial
@@ -26,4 +26,11 @@ it('writes the requested state and confirms it', () => {
 it('throws when the write leaves the login item in the previous state', () => {
   const h = host(false, false)
   expect(() => { writeLoginItem(h.host, true) }).toThrow('the login item stayed disabled after asking for enabled')
+})
+
+it('starts hidden only for a macOS login launch', () => {
+  expect(startsHiddenAtLogin('darwin', true)).toBe(true)
+  expect(startsHiddenAtLogin('darwin', false)).toBe(false)
+  expect(startsHiddenAtLogin('win32', true)).toBe(false)
+  expect(startsHiddenAtLogin('linux', true)).toBe(false)
 })

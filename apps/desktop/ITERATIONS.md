@@ -207,8 +207,17 @@
 - 结果：inspector 调 `window.dshDesktop.loginItem.set(true)` → `app.getLoginItemSettings()` 从 `{"status":"not-found","openAtLogin":false}` 变 `{"status":"enabled","openAtLogin":true}`；再 `set(false)` → `{"status":"not-registered","openAtLogin":false}`。**打包且放 /Applications 的 app 能注册也能注销 → 桌面那个开关这条路是通的。**
 - 收尾：`pkill -f "DeepSeek Harness Test.app"`，测试 app 移回 /tmp；正式安装的 app 没动。没做：重启后是否真自启。
 
+## 2026-12-25 傍晚 登录时启动：窗口不弹出来（留在菜单栏）
+
+- 接着午间的登录项验证：macOS 从登录项启动 app 是用户刚进桌面那一下，不该把窗口糊到脸上。`app.getLoginItemSettings().wasOpenedAtLogin` 只有 macOS 有；Linux 上 `getLoginItemSettings` 这个 API 不存在，只能在 darwin 分支里调。
+- 改法：`apps/desktop/src/login-item.ts` 新 `startsHiddenAtLogin(platform, openedAtLogin)`；`main()` 里 `const startHidden = startsHiddenAtLogin(process.platform, process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)`；`enterWorkspace` 多一个 `show` 选项，`openInitialWindow` 在 `startHidden` 时 `enterWorkspace({ show: false })`，欢迎窗路径走完 `welcomeWindow?.hide()` 并打一行 `desktop: opened at login; staying in the background until the window is summoned`。
+- 测试：`login-item.spec.ts` 加一条 `startsHiddenAtLogin`（darwin+true → true；darwin+false、win32、linux → false）；给 `main-startup.spec.ts` / `welcome-startup.spec.ts` 的 electron app mock 补 `getLoginItemSettings`（`main()` 一进门就调，原来没有 → 两份 spec 全红 193 failed）；`macos-signature.spec.ts` 的 unsigned `identity` 断言改 null（午间那条 builder 改动的尾巴，全量跑出来才看到）。
+- 验证：单测 2 passed；macos-signature 17 passed；全量 `vitest run apps/desktop/tests` → 1 file / 2 failed（就是 identity 断言），改完重跑该文件 17 passed；typecheck 5 gates 过；oxlint 改动文件 0 错（main.ts 的 no-unnecessary-condition 是改前就有的）。dev app 正常启动 `wasOpenedAtLogin:false`、主窗口 visible=true（没被误藏）。
+- README 双语改写登录项段：`macOS 上由登录项启动时窗口不弹出，用菜单栏图标或唤起键打开`，并 `verify-translation-pairing --write` 重记。
+- 没做：真机「登录时由系统启动」没法模拟（wasOpenedAtLogin 只有登录那一下才为 true），只测了 helper 和 mock。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
-2. 桌面端下一步：把 `apps/desktop/ITERATIONS.md` 里 `明天第一件事` 换成 12-26 的；别再动 /Applications 里正式安装的 0.3.0-rc.4。
+2. 真机验一次「登录时启动」的静默启动：把 `/tmp/dshpkg-1225/DeepSeek Harness Test.app` 装回 /Applications，`loginItem.set(true)`，注销/登录（或重启）看是不是不弹窗、只留在菜单栏（`wasOpenedAtLogin` 只有那时才为 true）。
 3. 别忘停 dev app 进程。

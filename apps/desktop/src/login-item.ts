@@ -34,3 +34,14 @@ export function writeLoginItem(host: LoginItemHost, enabled: boolean): void {
     throw new Error(`the login item stayed ${applied ? 'enabled' : 'disabled'} after asking for ${enabled ? 'enabled' : 'disabled'}`)
   }
 }
+
+/**
+ * Whether a launch that the operating system started at login should stay in the background.
+ * Only macOS reports that launch; a launch by the user always shows the window.
+ * @param platform - the running platform.
+ * @param openedAtLogin - whether the operating system started the app at login.
+ * @returns true when the window should stay hidden until the user summons it.
+ */
+export function startsHiddenAtLogin(platform: NodeJS.Platform, openedAtLogin: boolean): boolean {
+  return platform === 'darwin' && openedAtLogin
+}

@@ -72,7 +72,7 @@ import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.t
 import { readDesktopRuntime } from './runtime-tree.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
-import { readLoginItem, writeLoginItem } from './login-item.ts'
+import { readLoginItem, startsHiddenAtLogin, writeLoginItem } from './login-item.ts'
 import { installGlobalShortcut, resolveGlobalShortcut } from './global-shortcut.ts'
 import { DesktopSettingsFile, readGlobalShortcutPreference } from './settings-file.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
@@ -391,6 +391,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
+  // macOS starts a login item before the user is at the desktop; the menu bar icon and the summon key are the way in.
+  const startHidden = startsHiddenAtLogin(process.platform,
+    process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
@@ -1496,14 +1499,16 @@ async function main(): Promise<void> {
     })
     return window
   }
-  const enterWorkspace = async ({ activate = true }: { activate?: boolean } = {}): Promise<void> => {
+  const enterWorkspace = async ({ activate = true, show = true }: { activate?: boolean; show?: boolean } = {}): Promise<void> => {
     if (quitting) return
     const window = mainWindow ?? createMainWindow()
     await navigateMain(applicationUrl)
     if (isQuitting() || recovery.active || window.isDestroyed()) return
     if (process.platform === 'win32') window.setBackgroundColor(chromeFallbackFill())
-    if (activate) window.show()
-    else window.showInactive()
+    if (show) {
+      if (activate) window.show()
+      else window.showInactive()
+    }
     const wasInWorkspace = enteredWorkspace
     enteredWorkspace = true
     if (!wasInWorkspace) refreshApplicationMenu()
@@ -1597,7 +1602,11 @@ async function main(): Promise<void> {
       raiseAfterUpdate = false
       await showWelcome()
     } else {
-      await enterWorkspace()
+      await enterWorkspace({ show: !startHidden })
+    }
+    if (startHidden) {
+      welcomeWindow?.hide()
+      console.info('desktop: opened at login; staying in the background until the window is summoned')
     }
   }
   focusPrimaryWindow = () => {
