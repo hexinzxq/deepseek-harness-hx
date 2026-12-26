@@ -548,6 +548,15 @@ describe('desktop main startup', () => {
     expect(console.info).toHaveBeenCalledWith('desktop: opened at login; staying in the background until the window is summoned')
   })
 
+  it('does not open DevTools from a hidden development start', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'darwin', arch: 'x64', resourcesPath: 'desktop-test-resources' })
+    harness.app.isPackaged = false
+    harness.app.getLoginItemSettings = () => ({ openAtLogin: true, wasOpenedAtLogin: true })
+    await readyForUpdate()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(harness.windows[0]!.webContents.openDevTools).not.toHaveBeenCalled()
+  })
+
   it.each([true, false])('selects the package manager before Host startup (packaged=%s)', async (packaged) => {
     harness.app.isPackaged = packaged
     await readyForUpdate()

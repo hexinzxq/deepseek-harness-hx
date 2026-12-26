@@ -223,6 +223,14 @@
 - 验证：`npx vitest run apps/desktop/tests` → 168 passed / 4 skipped，2130 passed / 31 skipped。当天只动测试。
 - 手机配对仍没批（`~/.dsh/storages/remote_config` mtime 12-17）。
 
+## 2026-12-26 傍晚 隐藏启动时 dev 版别再弹 DevTools
+
+- 由头：真机静默登录启动和手机配对都要用户动手，翻 `main()` 时看到 `enterWorkspace()` 末尾的 `openDevTools({ mode: 'detach' })` 只看 `activate && development`——登录隐藏启动时 `show=false` 但 `activate` 还是 true，dev 版（`!app.isPackaged`）会在桌面弹出一个 DevTools 窗，正好把「别弹窗」这件事拆了。
+- 还有第二处：`main()` 末尾后端起来后，`if (window !== undefined && development && …) window.webContents.openDevTools(…)` 也是无条件开。两处都改成只在窗口真的会显示时开：第一处加 `show &&`，第二处加 `!startHidden &&`。
+- 测试：`main-startup.spec.ts` 在登录隐藏测试后面加一条 `does not open DevTools from a hidden development start`：`isPackaged = false` + darwin + `wasOpenedAtLogin: true` → `window.webContents.openDevTools` 没被调。改之前这条挂（called 1 times），改完 191 passed。
+- 验证：`npx vitest run apps/desktop/tests/main-startup.spec.ts` 191 passed；全量 `apps/desktop/tests` 2131 passed / 31 skipped（+1）；pre-push typecheck 5 gates 过。
+- 没做：正常（非隐藏）dev 启动仍会开 DevTools，行为不变。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
