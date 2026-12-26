@@ -231,6 +231,13 @@
 - 验证：`npx vitest run apps/desktop/tests/main-startup.spec.ts` 191 passed；全量 `apps/desktop/tests` 2131 passed / 31 skipped（+1）；pre-push typecheck 5 gates 过。
 - 没做：正常（非隐藏）dev 启动仍会开 DevTools，行为不变。
 
+## 2026-12-26 收口
+
+- 当天 2 个提交：`458be19a` 登录隐藏启动的 boot 级测试（`main-startup.spec.ts`），`f63e01ed` 隐藏启动时 dev 版不再自动弹 DevTools（两处 openDevTools 都只在窗口真会显示时开，+1 条 boot 测试）。
+- 验证：`npx vitest run apps/desktop/tests` → 2131 passed / 31 skipped；pre-push typecheck 5 gates 过；工作区干净、`origin/desktop_dev` 齐平、0 领先。
+- CI 无法确认：fork 的 Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无结果。
+- 手机配对仍未批（`~/.dsh/storages/remote_config/snapshots/current.json` 还是 12-17 的）。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
