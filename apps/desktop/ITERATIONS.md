@@ -216,8 +216,15 @@
 - README 双语改写登录项段：`macOS 上由登录项启动时窗口不弹出，用菜单栏图标或唤起键打开`，并 `verify-translation-pairing --write` 重记。
 - 没做：真机「登录时由系统启动」没法模拟（wasOpenedAtLogin 只有登录那一下才为 true），只测了 helper 和 mock。
 
+## 2026-12-26 午间 把「登录时启动要藏窗口」的接线也测住
+
+- 为什么：昨天只测了 helper，`main()` 里 `enterWorkspace({ show: !startHidden })` 和那行 console.info 没人管；真机没法模拟 `wasOpenedAtLogin`。在 `main-startup.spec.ts` 加一条 boot 级测试：`vi.stubGlobal('process', { ...process, platform: 'darwin' })` + `harness.app.getLoginItemSettings = () => ({ openAtLogin: true, wasOpenedAtLogin: true })`，`await readyForUpdate()` 后 `await vi.advanceTimersByTimeAsync(0)`（不然 console.info 还没打），断言 `window.show` 没被调、有那行日志。
+- 踩坑：`harness.reset()` 不管 `getLoginItemSettings` → 后面的 4 个 Host theme on darwin 和 1 个 darwin `--updated` 测试全挂（他们在等 `window.shown.promise`）；在 `harness.reset()` 里把它重设回 `{ openAtLogin: false, wasOpenedAtLogin: false }` 后恢复。
+- 验证：`npx vitest run apps/desktop/tests` → 168 passed / 4 skipped，2130 passed / 31 skipped。当天只动测试。
+- 手机配对仍没批（`~/.dsh/storages/remote_config` mtime 12-17）。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
 2. 真机验一次「登录时启动」的静默启动：把 `/tmp/dshpkg-1225/DeepSeek Harness Test.app` 装回 /Applications，`loginItem.set(true)`，注销/登录（或重启）看是不是不弹窗、只留在菜单栏（`wasOpenedAtLogin` 只有那时才为 true）。
-3. 别忘停 dev app 进程。
+3. 上面两条都动不了的话，自己找一个 desktop_dev 的小口子做。

@@ -296,6 +296,7 @@ const harness = await vi.hoisted(async () => {
       shellDialog.isOpen = false
       powerMonitor.removeAllListeners()
       app.isPackaged = true
+      app.getLoginItemSettings = () => ({ openAtLogin: false, wasOpenedAtLogin: false })
       windowFailure = undefined
       pluginsEnabled = false
       closeWindowsOnQuit = false
@@ -536,6 +537,17 @@ afterEach(async () => {
 })
 
 describe('desktop main startup', () => {
+  it('stays in the background when macOS launches it from the login item', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'darwin', arch: 'x64', resourcesPath: 'desktop-test-resources' })
+    harness.app.getLoginItemSettings = () => ({ openAtLogin: true, wasOpenedAtLogin: true })
+    await readyForUpdate()
+    await vi.advanceTimersByTimeAsync(0)
+    const window = harness.windows[0]!
+    expect(window.show).not.toHaveBeenCalled()
+    expect(window.hide).not.toHaveBeenCalled()
+    expect(console.info).toHaveBeenCalledWith('desktop: opened at login; staying in the background until the window is summoned')
+  })
+
   it.each([true, false])('selects the package manager before Host startup (packaged=%s)', async (packaged) => {
     harness.app.isPackaged = packaged
     await readyForUpdate()
