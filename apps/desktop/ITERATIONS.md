@@ -252,6 +252,13 @@
 - 验证：该 spec 4 passed；`npx vitest run packages/client/ui-settings-general/tests` 15 files / 135 passed；pre-push typecheck 5 gates 过。
 - 没做：真机按键手测（等用户）；配对/静默登录启动仍要用户动手。
 
+## 2026-12-27 收口
+
+- 当天 2 个提交：`37d8b629` 唤起键录制按 Esc 不再漏事件、点行外取消，`f6692763` 窗口失焦也停止录制；新建 `summon-key-row.client.spec.tsx`（4 条）。
+- 验证：settings-general 15 files / 136 passed；pre-push typecheck 5 gates 过；工作区干净、`origin/desktop_dev` 齐平、0 领先。
+- CI 无法确认：fork 的 Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无结果。
+- 手机配对仍未批（remote_config 还是 12-17 的）；机器已连续开机 1 天 12 小时，没有重启过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
