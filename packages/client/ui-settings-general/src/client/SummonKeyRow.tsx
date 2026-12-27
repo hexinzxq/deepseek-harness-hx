@@ -1,5 +1,5 @@
 /** Desktop-only row: records and stores the system-wide summon keystroke. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DesktopGlobalShortcutChange } from '../types.ts'
 import css from './SummonKeyRow.module.css'
@@ -56,6 +56,7 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
   const [accelerator, setAccelerator] = useState<string | null | undefined>(undefined)
   const [recording, setRecording] = useState(false)
   const [failure, setFailure] = useState<SummonKeyFailure | null>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let live = true
@@ -66,8 +67,12 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
 
   useEffect(() => {
     if (!recording) return
+    const onOutside = (event: MouseEvent): void => {
+      if (rowRef.current !== null && event.target instanceof Node && rowRef.current.contains(event.target)) return
+      setRecording(false)
+    }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') { setRecording(false); return }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setRecording(false); return }
       if (MODIFIER_KEYS.has(event.key)) return
       const next = acceleratorFrom(event)
       if (next === undefined) return
@@ -79,12 +84,16 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
         if (change.kind === 'failed') setFailure(change.reason)
       }, () => { setFailure('write') })
     }
+    window.addEventListener('mousedown', onOutside, true)
     window.addEventListener('keydown', onKey, true)
-    return () => { window.removeEventListener('keydown', onKey, true) }
+    return () => {
+      window.removeEventListener('mousedown', onOutside, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
   }, [recording, set])
 
   if (accelerator === undefined) return null
-  return <div className={css.row} role="group" aria-label={t('desktop.summon.title')}>
+  return <div ref={rowRef} className={css.row} role="group" aria-label={t('desktop.summon.title')}>
     <div className={css.rowText}>
       <div className={css.title}>{t('desktop.summon.title')}</div>
       <div className={css.description}>{t('desktop.summon.description')}</div>

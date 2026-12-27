@@ -238,6 +238,13 @@
 - CI 无法确认：fork 的 Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无结果。
 - 手机配对仍未批（`~/.dsh/storages/remote_config/snapshots/current.json` 还是 12-17 的）。
 
+## 2026-12-27 午间 唤起键录制：Esc 不再顺手关掉别的东西，点别处会取消
+
+- 由头：`SummonKeyRow` 录制时把 `keydown` 挂在 window 捕获阶段，按 Esc「取消」时没 `preventDefault`/`stopPropagation`——设置页/对话框自己的 Esc 处理也会跟着收到（文案说「Esc 取消」，实际还会干别的）；另外点一下别处（比如设置里别的开关、链接）录制还继续挂着，之后敲的键会被当成组合键录进去。
+- 改：Esc 分支先 `event.preventDefault(); event.stopPropagation()` 再收工；录制期间加一个 window 上的 `mousedown` 捕获监听，目标不在这一行里就 `setRecording(false)`（那一行加 `rowRef`）。行内点击（录制按钮）不受影响。
+- 测试：新建 `packages/client/ui-settings-general/tests/summon-key-row.client.spec.tsx` 3 条：Ctrl+K 录进 `set('Control+K')`、Esc 取消且 `document.body` 上的 keydown 监听收不到、点外面取消后按键不再触发 `set`（这个组件之前完全没有 spec）。
+- 验证：`npx vitest run packages/client/ui-settings-general/tests` 15 files / 135 passed；pre-push typecheck 5 gates 过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
