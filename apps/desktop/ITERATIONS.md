@@ -245,6 +245,13 @@
 - 测试：新建 `packages/client/ui-settings-general/tests/summon-key-row.client.spec.tsx` 3 条：Ctrl+K 录进 `set('Control+K')`、Esc 取消且 `document.body` 上的 keydown 监听收不到、点外面取消后按键不再触发 `set`（这个组件之前完全没有 spec）。
 - 验证：`npx vitest run packages/client/ui-settings-general/tests` 15 files / 135 passed；pre-push typecheck 5 gates 过。
 
+## 2026-12-27 傍晚 唤起键录制：切到别的应用就停
+
+- 接着午间的录制收尾：窗口失焦（用户切到别的应用/点了别的窗口）后录制还在挂着，回来再按别的键就会被当成组合键录进去。录制期间加 `window` 的 `blur` 监听 → `setRecording(false)`（和 Esc、点行外一样）。
+- 测试：`summon-key-row.client.spec.tsx` 加第 4 条：开始录制后 `window` 触发 `blur`，按钮回到「未启用」，再派发 `Control+K` 不调 `set`。
+- 验证：该 spec 4 passed；`npx vitest run packages/client/ui-settings-general/tests` 15 files / 135 passed；pre-push typecheck 5 gates 过。
+- 没做：真机按键手测（等用户）；配对/静默登录启动仍要用户动手。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。

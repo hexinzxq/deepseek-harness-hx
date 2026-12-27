@@ -49,6 +49,18 @@ describe('SummonKeyRow', () => {
     }
   })
 
+  it('stops recording when the window loses focus', async () => {
+    const set = vi.fn(async () => ({ kind: 'applied' as const, accelerator: 'Control+K' }))
+    render(<SummonKeyRow t={t} get={async () => null} set={set} subscribe={subscribe} />)
+    await startRecording()
+    act(() => { window.dispatchEvent(new Event('blur')) })
+    expect(shortcutButton().textContent).toBe(en['desktop.summon.unset'])
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))
+    })
+    expect(set).not.toHaveBeenCalled()
+  })
+
   it('stops recording when the user clicks elsewhere', async () => {
     const set = vi.fn(async () => ({ kind: 'applied' as const, accelerator: 'Control+K' }))
     render(<><SummonKeyRow t={t} get={async () => null} set={set} subscribe={subscribe} /><button type="button">other</button></>)

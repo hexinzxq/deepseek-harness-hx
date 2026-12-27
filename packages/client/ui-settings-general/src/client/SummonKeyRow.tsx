@@ -84,11 +84,15 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
         if (change.kind === 'failed') setFailure(change.reason)
       }, () => { setFailure('write') })
     }
+    // Another application has focus now; the next key here is not meant for this row.
+    const onBlur = (): void => { setRecording(false) }
     window.addEventListener('mousedown', onOutside, true)
     window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('mousedown', onOutside, true)
       window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', onBlur)
     }
   }, [recording, set])
 
