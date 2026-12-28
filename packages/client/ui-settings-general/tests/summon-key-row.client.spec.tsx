@@ -73,3 +73,20 @@ describe('SummonKeyRow', () => {
     expect(set).not.toHaveBeenCalled()
   })
 })
+
+describe('SummonKeyRow clear while recording', () => {
+  it('turns the shortcut off and stops recording', async () => {
+    let listener: (accelerator: string | null) => void = () => {}
+    const set = vi.fn(async (accelerator: string | null) => {
+      listener(accelerator)
+      return { kind: 'applied' as const, accelerator }
+    })
+    render(<SummonKeyRow t={t} get={async () => 'Control+K'} set={set} subscribe={(fn) => { listener = fn; return () => {} }} />)
+    await screen.findByRole('group')
+    act(() => { shortcutButton().click() })
+    expect(shortcutButton().textContent).toBe(en['desktop.summon.recording'])
+    act(() => { screen.getByRole('button', { name: en['desktop.summon.clear'] }).click() })
+    await waitFor(() => { expect(set).toHaveBeenCalledWith(null) })
+    expect(shortcutButton().textContent).toBe(en['desktop.summon.unset'])
+  })
+})

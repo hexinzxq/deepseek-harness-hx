@@ -105,7 +105,7 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
     </div>
     <div className={css.controls}>
       {accelerator !== null && <button type="button" className={css.clear}
-        onClick={() => { setFailure(null); void set(null).then((change) => { if (change.kind === 'failed') setFailure(change.reason) }) }}>
+        onClick={() => { setRecording(false); setFailure(null); void set(null).then((change) => { if (change.kind === 'failed') setFailure(change.reason) }) }}>
         {t('desktop.summon.clear')}
       </button>}
       <button type="button" className={`${css.selector} ${recording ? css.recording : ''}`}

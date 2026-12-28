@@ -259,6 +259,13 @@
 - CI 无法确认：fork 的 Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无结果。
 - 手机配对仍未批（remote_config 还是 12-17 的）；机器已连续开机 1 天 12 小时，没有重启过。
 
+## 2026-12-28 午间 唤起键：「关闭」按钮也要停掉录制
+
+- 由头：昨天地把录制改成「Esc / 点行外 / 窗口失焦」会取消，但录制中再点这一行的「关闭」按钮（点它在行内，不算点外面）只把快捷键清掉了，录制状态还挂着——按钮还写着「按下组合键…」，接下来敲的键还会被录进去。
+- 改：`SummonKeyRow` 的「关闭」`onClick` 里先 `setRecording(false)` 再走原来的 `set(null)`。
+- 测试：`summon-key-row.client.spec.tsx` 加 `describe('SummonKeyRow clear while recording')` 一条：`get()` 返回 `Control+K`，点录制后再点「关闭」→ `set(null)` 被调、按钮回到「未启用」。改之前这条挂（Expected "Off", Received "Control+K"——因为 subscribe 桩没回推）。测试里 subscribe 桩改成会把 `set` 的结果回推，和真壳一样。
+- 验证：`npx vitest run packages/client/ui-settings-general/tests` 15 files / 137 passed；pre-push typecheck 5 gates 过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
