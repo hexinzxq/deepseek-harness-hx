@@ -273,6 +273,13 @@
 - 测试：`login-item-row.client.spec.tsx` 加一条 `re-reads the state when the window regains focus`：`get` 先 true、之后改 false，派发 `window` 的 `focus` 事件后开关变成 `aria-checked=false`。
 - 验证：该 spec 4 passed；`npx vitest run packages/client/ui-settings-general/tests` 15 files / 138 passed；pre-push typecheck 5 gates 过。
 
+## 2026-12-28 收口
+
+- 当天 2 个提交：`0d3ced5c` 唤起键录制中点「关闭」也停止录制，`00bc8c7c` 登录项开关在窗口重新获得焦点时重读系统状态；各加 1 条 component 测试。
+- 验证：`npx vitest run packages/client/ui-settings-general/tests` 15 files / 138 passed；pre-push typecheck 5 gates 过；工作区干净、`origin/desktop_dev` 齐平、0 领先。
+- CI 无法确认：fork Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无结果。
+- 手机配对仍未批（remote_config 还是 12-17）；机器已连续开机 2 天 12 小时，没重启过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
