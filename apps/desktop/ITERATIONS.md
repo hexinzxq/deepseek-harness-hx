@@ -266,6 +266,13 @@
 - 测试：`summon-key-row.client.spec.tsx` 加 `describe('SummonKeyRow clear while recording')` 一条：`get()` 返回 `Control+K`，点录制后再点「关闭」→ `set(null)` 被调、按钮回到「未启用」。改之前这条挂（Expected "Off", Received "Control+K"——因为 subscribe 桩没回推）。测试里 subscribe 桩改成会把 `set` 的结果回推，和真壳一样。
 - 验证：`npx vitest run packages/client/ui-settings-general/tests` 15 files / 137 passed；pre-push typecheck 5 gates 过。
 
+## 2026-12-28 傍晚 登录时启动开关：回到窗口时重新读一次系统状态
+
+- 由头：`LoginItemRow` 只在挂载时 `get()` 一次。macOS 的「登录项」用户也能在 系统设置 → 通用 → 登录项 里自己关掉/打开，回到应用里这一行的开关还是老样子（开着却实际已经关了）。
+- 改：读状态抽成 `read()`，挂载时读一次，并给 `window` 加 `focus` 监听——窗口重新拿到焦点就再 `read()` 一次（返回后显示系统里的真实状态）。卸载时摘掉监听。
+- 测试：`login-item-row.client.spec.tsx` 加一条 `re-reads the state when the window regains focus`：`get` 先 true、之后改 false，派发 `window` 的 `focus` 事件后开关变成 `aria-checked=false`。
+- 验证：该 spec 4 passed；`npx vitest run packages/client/ui-settings-general/tests` 15 files / 138 passed；pre-push typecheck 5 gates 过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。

@@ -22,8 +22,14 @@ export function LoginItemRow({ get, set, t }: PropsLocale<'settings'> & InjectFa
 
   useEffect(() => {
     let live = true
-    void get().then((value) => { if (live) setEnabled(value) }, () => { if (live) setEnabled(false) })
-    return () => { live = false }
+    const read = (): void => {
+      void get().then((value) => { if (live) setEnabled(value) }, () => { if (live) setEnabled(false) })
+    }
+    // The user can also flip this switch in System Settings; returning to the app shows the truth.
+    const onFocus = (): void => { read() }
+    read()
+    window.addEventListener('focus', onFocus)
+    return () => { live = false; window.removeEventListener('focus', onFocus) }
   }, [get])
 
   if (enabled === undefined) return null

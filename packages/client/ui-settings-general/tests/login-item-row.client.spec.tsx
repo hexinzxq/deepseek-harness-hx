@@ -31,6 +31,16 @@ describe('LoginItemRow', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false')
   })
 
+  it('re-reads the state when the window regains focus', async () => {
+    let value = true
+    render(<LoginItemRow t={t} get={async () => value} set={vi.fn()} />)
+    const toggle = await screen.findByRole('switch')
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    value = false
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => { expect(toggle.getAttribute('aria-checked')).toBe('false') })
+  })
+
   it('shows the switch off when the state cannot be read', async () => {
     render(<LoginItemRow t={t} get={async () => { throw new Error('no settings') }} set={vi.fn()} />)
     const toggle = await screen.findByRole('switch')
