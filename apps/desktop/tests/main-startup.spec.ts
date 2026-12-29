@@ -1214,6 +1214,14 @@ describe('desktop main startup', () => {
     }
   })
 
+  it('records a cleared summon key as off so the next launch does not restore the default', async () => {
+    await readyForUpdate()
+    const changed = await (invoke(DESKTOP_IPC.globalShortcutSet, 'app', null) as Promise<{ kind: string }>)
+    expect(changed).toEqual({ kind: 'applied', accelerator: null })
+    const document = JSON.parse(readFileSync(join(harness.app.getPath('userData'), 'desktop', 'settings.json'), 'utf8')) as { globalShortcut?: string }
+    expect(document.globalShortcut).toBe('')
+  })
+
   it('accepts product IPC only from the current application top frame in the owned main window', async () => {
     await readyForUpdate()
     const sender = harness.windows[0]!.webContents

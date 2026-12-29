@@ -287,6 +287,13 @@
 - 测试：`apps/desktop/tests/locale.spec.ts` 新增 `sends the user to names the settings page actually shows`，对 8 个 locale 断言通知里包含 `ui-settings-general/src/client/locales.ts` 的 `title` / `general.nav` / `general.group.interaction`（改前挂在 ja，改后过）。
 - 验证：`npx vitest run apps/desktop/tests` 168 passed / 4 skipped，2132 passed / 31 skipped；pre-push typecheck 5 gates 过。
 
+## 2026-12-29 傍晚 唤起键点「关闭」之后，重启还会自己开回来
+
+- 缺陷：`main.ts` 的 `globalShortcutSet` 处理器把「关闭」换算成 `undefined` 交给 `saveGlobalShortcut(undefined)`，而那条路径把 `globalShortcut` 这个 key 从 settings.json 里删掉了。删掉 = 「没有偏好」→ 下次启动 `resolveGlobalShortcut(env, platform, undefined)` 又回到平台默认 `Alt+Command+Space`。所以界面上写「未启用」、当下也确实关了，重启之后默认快捷键又活了。用来表示「关」的其实是空串（`resolveGlobalShortcut` 里 `trimmed === '' → undefined`）。
+- 改：`settings-file.ts` 的 `saveGlobalShortcut(accelerator: string)` 不再接受 `undefined` 也不删 key，直接写（空串 = 关）；`mutate` 的 `shortcut` 请求不再摘掉字段。`main.ts` 把 `trimmed`（清空即 `''`）交给它存。旧测试 `saveGlobalShortcut(undefined)` 的期望改成存 `globalShortcut: ''`。
+- 测试：`global-shortcut.spec.ts` 加 `keeps a turned-off summon key off when the app starts again`（存空串 → 读回 value '' → resolve 为 undefined）；`main-startup.spec.ts` 加 `records a cleared summon key as off so the next launch does not restore the default`（走 `DESKTOP_IPC.globalShortcutSet` 传 null → 返回 applied/null，settings.json 里 `globalShortcut === ''`；旧代码那里没有这个 key，断言会挂）。
+- 验证：`npx vitest run apps/desktop/tests/global-shortcut.spec.ts apps/desktop/tests/settings-file.spec.ts apps/desktop/tests/main-startup.spec.ts` 3 files / 230 passed；pre-push typecheck 5 gates 过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。

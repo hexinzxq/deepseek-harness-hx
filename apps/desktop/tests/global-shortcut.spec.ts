@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const shortcuts = vi.hoisted(() => ({ register: vi.fn(() => true), unregister: vi.fn() }))
@@ -5,6 +8,7 @@ vi.mock('electron', () => ({ globalShortcut: shortcuts }))
 
 const { DEFAULT_GLOBAL_SHORTCUT, installGlobalShortcut, resolveGlobalShortcut } =
   await import('../src/global-shortcut.ts')
+const { DesktopSettingsFile, readGlobalShortcutPreference } = await import('../src/settings-file.ts')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -43,4 +47,17 @@ it('does nothing when the feature is off', () => {
   expect(outcome).toBe('off')
   expect(shortcuts.register).not.toHaveBeenCalled()
   release()
+})
+
+it('keeps a turned-off summon key off when the app starts again', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-summon-off-'))
+  try {
+    expect(resolveGlobalShortcut({}, 'darwin', undefined)).toBe(DEFAULT_GLOBAL_SHORTCUT)
+    await new DesktopSettingsFile(root).saveGlobalShortcut('')
+    const preference = await readGlobalShortcutPreference(root)
+    expect(preference).toEqual({ kind: 'value', value: '' })
+    expect(resolveGlobalShortcut({}, 'darwin', preference.kind === 'value' ? preference.value : undefined)).toBeUndefined()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

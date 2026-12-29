@@ -184,11 +184,12 @@ export class DesktopSettingsFile {
   }
 
   /**
-   * Store or clear the root-level summon-key preference under the shared writer lock.
-   * Undefined removes the key; other root fields and unknown keys are preserved.
-   * @param accelerator - Accelerator string, or undefined to remove the preference.
+   * Store the root-level summon-key preference under the shared writer lock.
+   * An empty accelerator records that the key was turned off, distinct from an absent
+   * preference that leaves the platform default in force. Other root and unknown fields stay.
+   * @param accelerator - Accelerator string; an empty string turns the key off.
    */
-  async saveGlobalShortcut(accelerator: string | undefined): Promise<void> {
+  async saveGlobalShortcut(accelerator: string): Promise<void> {
     const result = await this.mutate({ kind: 'shortcut', accelerator })
     if (result.kind === 'error') throw result.error
   }
@@ -196,7 +197,7 @@ export class DesktopSettingsFile {
   private async mutate(request:
     | { kind: 'initialize' }
     | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }
-    | { kind: 'shortcut'; accelerator: string | undefined }): Promise<DesktopSettingsRead> {
+    | { kind: 'shortcut'; accelerator: string }): Promise<DesktopSettingsRead> {
     let effect: 'unchanged' | 'unknown' | 'written' = 'unchanged'
     try {
       await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
@@ -227,10 +228,7 @@ export class DesktopSettingsFile {
         const document = current.kind === 'ready' ? current.document : {}
         let next: DesktopSettingsDocument
         if (request.kind === 'shortcut') {
-          const { globalShortcut: _dropped, ...rest } = document
-          next = request.accelerator === undefined
-            ? rest
-            : { ...rest, globalShortcut: request.accelerator }
+          next = { ...document, globalShortcut: request.accelerator }
         } else {
           next = { ...document, version: DESKTOP_SETTINGS_VERSION, updates: { ...document.updates, ...request.updates } }
         }

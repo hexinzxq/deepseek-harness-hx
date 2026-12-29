@@ -306,6 +306,8 @@ it('stores and clears the summon-key preference without disturbing other root fi
   expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({
     version: DESKTOP_SETTINGS_VERSION, other: [1], globalShortcut: 'Control+Alt+K',
   })
-  await file.saveGlobalShortcut(undefined)
-  expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({ version: DESKTOP_SETTINGS_VERSION, other: [1] })
+  await file.saveGlobalShortcut('')
+  expect(JSON.parse(await readFile(file.path, 'utf8'))).toEqual({
+    version: DESKTOP_SETTINGS_VERSION, other: [1], globalShortcut: '',
+  })
 })
