@@ -1,8 +1,19 @@
 import { SHIPPED_LOCALE_IDS } from '../../../scripts/shipped-locales.ts'
 import { describe, expect, it } from 'vitest'
 import { en, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale, ja, zh, es, fr, de, ru, pt } from '../src/locale.ts'
+import * as settingsCopy from '@deepseek-ai/dsh-client-ui-settings-general/src/client/locales.ts'
 
 describe('desktop locale dictionaries', () => {
+  it('sends the user to names the settings page actually shows', () => {
+    const desktop = { zh, en, ja, es, fr, de, ru, pt }
+    for (const [id, messages] of Object.entries(desktop)) {
+      const labels = settingsCopy[id as keyof typeof settingsCopy]
+      for (const key of ['title', 'general.nav', 'general.group.interaction'] as const) {
+        expect(messages.summonKeyTakenBody, `${id} has no ${key}`).toContain(labels[key])
+      }
+    }
+  })
+
   it('uses the same concise Chinese configuration error in the toast and details', () => {
     for (const message of [zh.updateConfigurationRead, zh.updateConfigurationFormat, zh.updateConfigurationChannel]) {
       expect(message).toBe('配置文件异常，更新已暂停')

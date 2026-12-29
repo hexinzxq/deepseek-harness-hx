@@ -280,6 +280,13 @@
 - CI 无法确认：fork Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无结果。
 - 手机配对仍未批（remote_config 还是 12-17）；机器已连续开机 2 天 12 小时，没重启过。
 
+## 2026-12-29 午间 唤起键被占的通知：把菜单位置说成界面上真有的名字
+
+- 由头：唤起键被别的应用占用时，启动会弹通知「去 设置 → 通用 → 交互与快捷键 里换一个」。界面上的实际名字是：对话框标题（en Settings / zh 设置 / ja 設定 / es Configuración / fr Paramètres / de Einstellungen / ru Настройки / pt Configurações）、导航项 `general.nav`（zh 通用设置）、分组 `general.group.interaction`（zh 交互与快捷键）。日/西/法/德/葡五个 locale 的分组名都被缩写或写错（ja 说「操作とショートカット」实际是「操作とキーボードショートカット」，de 写成 Tastenkürzel 实际 Tastaturkürzel），西语和法语还把对话框标题写成了 Ajustes / Réglages，用户在界面上找不到这个名字。
+- 改：`apps/desktop/src/locale.ts` 里 ja / es / fr / de / pt 五条 `summonKeyTakenBody` 改成和 `ui-settings-general` 的真实字典一致；en / zh / ru 原本就对。
+- 测试：`apps/desktop/tests/locale.spec.ts` 新增 `sends the user to names the settings page actually shows`，对 8 个 locale 断言通知里包含 `ui-settings-general/src/client/locales.ts` 的 `title` / `general.nav` / `general.group.interaction`（改前挂在 ja，改后过）。
+- 验证：`npx vitest run apps/desktop/tests` 168 passed / 4 skipped，2132 passed / 31 skipped；pre-push typecheck 5 gates 过。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
