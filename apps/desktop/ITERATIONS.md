@@ -294,6 +294,14 @@
 - 测试：`global-shortcut.spec.ts` 加 `keeps a turned-off summon key off when the app starts again`（存空串 → 读回 value '' → resolve 为 undefined）；`main-startup.spec.ts` 加 `records a cleared summon key as off so the next launch does not restore the default`（走 `DESKTOP_IPC.globalShortcutSet` 传 null → 返回 applied/null，settings.json 里 `globalShortcut === ''`；旧代码那里没有这个 key，断言会挂）。
 - 验证：`npx vitest run apps/desktop/tests/global-shortcut.spec.ts apps/desktop/tests/settings-file.spec.ts apps/desktop/tests/main-startup.spec.ts` 3 files / 230 passed；pre-push typecheck 5 gates 过。
 
+## 2026-12-29 收口
+
+- 当天 2 个提交：`a58f0ceb` 唤起键被占的通知在 5 个 locale 里改叫界面真有的分组名/对话框标题（加 locale 一致性测试）；`82ef83e0` 「关闭」唤起键改成存空串，别再把 key 删掉让重启又回默认（加 restart round-trip 与 IPC handler 测试）。
+- 验证：`npx vitest run apps/desktop/tests` 2132 passed / 31 skipped；pre-push typecheck 5 gates 过；工作区干净、`origin/desktop_dev` 齐平、0 领先。
+- CI 无法确认：fork Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无输出。
+- 手机配对仍未批（remote_config 还是 12-17）；机器已连续开机 3 天 12 小时，没重启过。
+- 注意到 `apps/desktop/lib/` 里的构建产物还是旧的（只跑了 typecheck，没跑 `build:artifacts`），下次要真跑 dev app 前记得先 build。
+
 ## 明天第一件事
 
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
