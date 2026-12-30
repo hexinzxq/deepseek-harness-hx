@@ -314,3 +314,10 @@
 - 改：`DesktopGlobalShortcutBridge` / `SummonKeyRowInjected` 加 `recording(active: boolean): Promise<void>`；preload 调新 IPC `DESKTOP_IPC.globalShortcutRecording`，main 里 `assertProductSender` 后 `event.sender.setIgnoreMenuShortcuts(active)`；`SummonKeyRow` 的录制 effect 开始时 `recording(true)`、清理时 `recording(false)`（`recording` 与状态同名，注入 prop 改名 `reportRecording`）；`apps/desktop/README{,.zh}.md` 各补一句录制时忽略菜单快捷键。
 - 测试：`summon-key-row.client.spec.tsx` 加 `suspends the window menu accelerators only while recording`（6 tests）；`main-startup.spec.ts` 加 `ignores native menu accelerators only while the summon key is being recorded`（193 tests）；`global-shortcut.spec.ts` 5 tests 照过。
 - 验证：`pnpm run build:artifacts` 成功（27.7s，408 client artifact）；`dev-desktop.sh --build` 第一次 codesign 被 xattr 挡住、重试后起，日志有 `global shortcut Alt+Command+Space registered` 与 `dsh web: http://127.0.0.1:55456`。
+
+## 2026-12-30 傍晚 真机验「关闭唤起键之后重启不会复活」
+
+- 起 dev app（`dev-desktop.sh`，不 `--build`，用午间 build:artifacts 的产物）：日志有 `global shortcut Alt+Command+Space registered`。
+- 通过渲染进程 inspector（9222 CDP）调 `window.dshDesktop.globalShortcut.set(null)` → `{kind:"applied",accelerator:null}`；`…/.desktop-dev/electron-user-data/desktop/settings.json` 里写进 `"globalShortcut": ""`，`get()` 变 null。
+- `dev-desktop.sh --stop` 后重起：日志只有 `dsh web: http://127.0.0.1:52920/?token=…`，没有 `global shortcut … registered`；CDP 读 `get()` 还是 null → 12-29 的修复真机上成立，关了就不再回到默认。
+- 随后 `set('Alt+Command+Space')` 恢复开发环境默认值并停下 dev app。注意这份产物不含午间的 recording 修复（那之后没再 build）。
