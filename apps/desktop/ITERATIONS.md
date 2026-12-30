@@ -321,3 +321,16 @@
 - 通过渲染进程 inspector（9222 CDP）调 `window.dshDesktop.globalShortcut.set(null)` → `{kind:"applied",accelerator:null}`；`…/.desktop-dev/electron-user-data/desktop/settings.json` 里写进 `"globalShortcut": ""`，`get()` 变 null。
 - `dev-desktop.sh --stop` 后重起：日志只有 `dsh web: http://127.0.0.1:52920/?token=…`，没有 `global shortcut … registered`；CDP 读 `get()` 还是 null → 12-29 的修复真机上成立，关了就不再回到默认。
 - 随后 `set('Alt+Command+Space')` 恢复开发环境默认值并停下 dev app。注意这份产物不含午间的 recording 修复（那之后没再 build）。
+
+## 2026-12-30 收口
+
+- 当天 2 个提交：`3fc87145` 唤起键录制时窗口忽略自己的菜单快捷键（⌘Q 不再退出应用，而是被录下来）；`863c99ae` ITERATIONS 记下真机验证（`globalShortcut.set(null)` 后重启，`registered` 日志消失、`get()` 仍为 null）。
+- 验证：`npx vitest run packages/client/ui-settings-general/tests apps/desktop/tests` 2274 passed / 31 skipped；pre-push typecheck 5 gates 过、lint 0 warning；`build:artifacts` 27.7s 成功（408 client artifacts）；dev app 起过，日志有 `global shortcut Alt+Command+Space registered`、`dsh web: http://127.0.0.1:55456`。
+- CI 无法确认（fork Actions 关着，`gh run list -R hexinzxq/deepseek-harness-hx --limit 1` 无输出）。工作区干净、`origin/desktop_dev` 齐平、0 领先。
+- 手机配对仍未批（remote_config 12-17）；dev app 下的产物不含午间的 recording 修复（那之后没再 build）。
+
+## 明天第一件事
+
+1. 真机点一次 设置 → 互动 → 唤起键「录制」，按 ⌘Q / ⌘W，确认被录成快捷键而不是退出/关窗（`3fc87145` 的修复，目前只有单测 + typecheck 验过）。
+2. 若用户批了手机配对，跑 `pair-check` 看 `completed`；没批就回 `desktop_dev` 找下一个小口子。
+3. 真机验「登录时启动」的静默启动（等用户注销/重启时再试）。
