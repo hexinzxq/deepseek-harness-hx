@@ -139,6 +139,7 @@ export function apply(ctx: ClientContext): void {
         get: () => shortcutBridge.get(),
         set: (accelerator: string | null) => shortcutBridge.set(accelerator),
         subscribe: (listener: (accelerator: string | null) => void) => shortcutBridge.subscribe(listener),
+        recording: (active: boolean) => shortcutBridge.recording(active),
       }),
     }, SummonKeyRow))
   }

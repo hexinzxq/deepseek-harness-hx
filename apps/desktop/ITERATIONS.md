@@ -307,3 +307,10 @@
 1. 看用户有没有在浏览器版 设置 → 远程连接 → 配对申请 里批手机那一下（批了就 pair-check 看 `completed`）。
 2. 真机验一次「登录时启动」的静默启动：把 `/tmp/dshpkg-1225/DeepSeek Harness Test.app` 装回 /Applications，`loginItem.set(true)`，注销/登录（或重启）看是不是不弹窗、只留在菜单栏（`wasOpenedAtLogin` 只有那时才为 true）。
 3. 上面两条都动不了的话，自己找一个 desktop_dev 的小口子做。
+
+## 2026-12-30 午间 录唤起键时按 ⌘Q 会先退出应用
+
+- 缺陷：设置页「唤起键」录制只监听 window 的 keydown；⌘Q、⌘W、⌘, 这类有菜单加速键的组合在到页面之前就被应用菜单处理（退出/关窗/开设置），根本录不上。快捷键编辑器录制时会调 `window.webContents.setIgnoreMenuShortcuts(true)`（`DESKTOP_IPC.shortcutsRecording`），唤起键录制没调。
+- 改：`DesktopGlobalShortcutBridge` / `SummonKeyRowInjected` 加 `recording(active: boolean): Promise<void>`；preload 调新 IPC `DESKTOP_IPC.globalShortcutRecording`，main 里 `assertProductSender` 后 `event.sender.setIgnoreMenuShortcuts(active)`；`SummonKeyRow` 的录制 effect 开始时 `recording(true)`、清理时 `recording(false)`（`recording` 与状态同名，注入 prop 改名 `reportRecording`）；`apps/desktop/README{,.zh}.md` 各补一句录制时忽略菜单快捷键。
+- 测试：`summon-key-row.client.spec.tsx` 加 `suspends the window menu accelerators only while recording`（6 tests）；`main-startup.spec.ts` 加 `ignores native menu accelerators only while the summon key is being recorded`（193 tests）；`global-shortcut.spec.ts` 5 tests 照过。
+- 验证：`pnpm run build:artifacts` 成功（27.7s，408 client artifact）；`dev-desktop.sh --build` 第一次 codesign 被 xattr 挡住、重试后起，日志有 `global shortcut Alt+Command+Space registered` 与 `dsh web: http://127.0.0.1:55456`。

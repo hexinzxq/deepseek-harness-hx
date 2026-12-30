@@ -9,6 +9,7 @@ export interface SummonKeyRowInjected {
   get(): Promise<string | null>
   set(accelerator: string | null): Promise<DesktopGlobalShortcutChange>
   subscribe(listener: (accelerator: string | null) => void): () => void
+  recording(active: boolean): Promise<void>
 }
 
 /** Outcome wording shown below the row when a change did not take effect. */
@@ -52,7 +53,7 @@ function keyName(event: KeyboardEvent): string | undefined {
  * @param props - Shell bridge, localized copy.
  * @returns The General settings row, absent outside Desktop.
  */
-export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'> & InjectFace<SummonKeyRowInjected>) {
+export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, t }: PropsLocale<'settings'> & InjectFace<SummonKeyRowInjected>) {
   const [accelerator, setAccelerator] = useState<string | null | undefined>(undefined)
   const [recording, setRecording] = useState(false)
   const [failure, setFailure] = useState<SummonKeyFailure | null>(null)
@@ -67,6 +68,8 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
 
   useEffect(() => {
     if (!recording) return
+    // Without this a press like Command+Q quits the app before the page can record it.
+    void reportRecording(true)
     const onOutside = (event: MouseEvent): void => {
       if (rowRef.current !== null && event.target instanceof Node && rowRef.current.contains(event.target)) return
       setRecording(false)
@@ -90,11 +93,12 @@ export function SummonKeyRow({ get, set, subscribe, t }: PropsLocale<'settings'>
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', onBlur)
     return () => {
+      void reportRecording(false)
       window.removeEventListener('mousedown', onOutside, true)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', onBlur)
     }
-  }, [recording, set])
+  }, [recording, reportRecording, set])
 
   if (accelerator === undefined) return null
   return <div ref={rowRef} className={css.row} role="group" aria-label={t('desktop.summon.title')}>

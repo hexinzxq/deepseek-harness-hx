@@ -387,7 +387,7 @@ node apps/desktop/node_modules/pnpm/bin/pnpm.mjs --dir apps/desktop run test:upd
 
 未打包的 Electron 进程使用应用目录下的 `.desktop-build/development/project` 作为开发项目。`DSH_DESKTOP_PNPM_ENTRY` 和 `DSH_DESKTOP_DSH_DIR` 是带应用路径默认值的可选覆盖项。每次未打包启动都必须设置 `DSH_DESKTOP_PRIMARY_RUNTIME_DIR`：开发启动器（`dev:desktop`、`start:desktop` 及工作区更新验证运行器）会把它设置为自己已准备目标的 primary-runtime 目录；缺少该变量的启动会以致命启动对话框失败。启动器必须设置它，因为壳无法从 `process.arch` 推导该目录：构建目标将 Windows 固定为 x64，而宿主可能是 arm64。打包应用会忽略这些变量，从 `process.resourcesPath` 解析签名资源，并使用受管 Desktop profile。
 
-`<userData>/desktop/settings.json` 里的 `globalShortcut` 设置把产品窗口提到前面的系统级按键，`DSH_DESKTOP_GLOBAL_SHORTCUT` 会覆盖它；默认在 macOS 上是 `Alt+Command+Space`，其他平台是 `Control+Alt+Space`（`Alt+Command` 在 macOS 之外无法解析），设为空字符串则不注册系统按键。每次运行只注册一次：注册成功与被其他应用占用各记录一行日志，因此不挂调试器也能从桌面日志看出按键是否生效。只有唤起键是系统级的；其余绑定属于窗口，窗口失焦时不起作用。
+`<userData>/desktop/settings.json` 里的 `globalShortcut` 设置把产品窗口提到前面的系统级按键，`DSH_DESKTOP_GLOBAL_SHORTCUT` 会覆盖它；默认在 macOS 上是 `Alt+Command+Space`，其他平台是 `Control+Alt+Space`（`Alt+Command` 在 macOS 之外无法解析），设为空字符串则不注册系统按键。每次运行只注册一次：注册成功与被其他应用占用各记录一行日志，因此不挂调试器也能从桌面日志看出按键是否生效。只有唤起键是系统级的；其余绑定属于窗口，窗口失焦时不起作用。设置行正在录制组合键时，窗口会忽略自己的菜单快捷键，所以按 Command+Q 这样的组合会交给页面记录，而不是直接退出。
 
 <a id="known-limitations"></a>
 

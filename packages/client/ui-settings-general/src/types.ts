@@ -103,4 +103,10 @@ export interface DesktopGlobalShortcutBridge {
    * @returns Removes this window's subscription.
    */
   subscribe(listener: (accelerator: string | null) => void): () => void
+  /**
+   * Tell the shell whether the page is recording a combination, so the window's native menu
+   * accelerators (for example Quit) stay out of the way while keys are captured.
+   * @param active - Whether a combination is being recorded.
+   */
+  recording(active: boolean): Promise<void>
 }

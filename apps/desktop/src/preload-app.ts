@@ -69,6 +69,7 @@ function createProductApi(): DshDesktopProductApi {
     globalShortcut: {
       get: () => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutGet) as Promise<string | null>,
       set: accelerator => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutSet, accelerator) as Promise<DesktopGlobalShortcutChange>,
+      recording: active => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutRecording, active) as Promise<void>,
       subscribe(listener) {
         const handle = (_event: Electron.IpcRendererEvent, accelerator: string | null): void => { listener(accelerator) }
         ipcRenderer.on(DESKTOP_IPC.globalShortcutChanged, handle)
