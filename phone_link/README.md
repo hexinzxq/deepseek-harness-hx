@@ -125,7 +125,7 @@ phone_link/install-agent.sh --uninstall # 卸掉
 `~/.dsh-phone-link/config.json`（077），再前台起网关。LaunchAgent 是
 `~/Library/LaunchAgents/local.phone-link.plist`，`RunAtLoad` + `KeepAlive`，
 日志 `~/.dsh-phone-link/agent.log`（脚本输出）与 `agent.err`（网关 stderr，配对码在这里）。
-崩溃后 launchd 15 秒节流内会重拉；重拉时 token 会重新抓一次。
+崩溃后 launchd 15 秒节流内会重拉；重拉时 token 会重新抓一次。安装会把 `run.sh` 与 `gateway.mjs` 复制到 `~/.dsh-phone-link/agent/`，仓库路径用 `DSH_PHONE_LINK_REPO` 传给脚本，所以切到别的分支（`phone_link/` 不在工作树里）时常驻任务照跑。
 
 ## 测试
 

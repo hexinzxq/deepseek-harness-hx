@@ -15,6 +15,8 @@ label="local.phone-link"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(dirname "$here")"
 state="${HOME}/.dsh-phone-link"
+# The agent runs this copy, not the checkout: switching branches removes phone_link/.
+agent_dir="${state}/agent"
 plist="${HOME}/Library/LaunchAgents/${label}.plist"
 uid="$(id -u)"
 
@@ -25,7 +27,9 @@ node_bin="/opt/homebrew/opt/node@24/bin"
 tail_bin="/opt/homebrew/opt/tailscale/bin"
 
 load_agent() {
-  mkdir -p "${HOME}/Library/LaunchAgents" "$state"
+  mkdir -p "${HOME}/Library/LaunchAgents" "$state" "$agent_dir"
+  install -m 755 "${here}/run.sh" "${agent_dir}/run.sh"
+  install -m 644 "${here}/gateway.mjs" "${agent_dir}/gateway.mjs"
   cat >"$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -35,12 +39,13 @@ load_agent() {
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>${here}/run.sh</string>
+    <string>${agent_dir}/run.sh</string>
   </array>
   <key>WorkingDirectory</key><string>${repo}</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>${node_bin}:${tail_bin}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>DSH_PHONE_LINK_REPO</key><string>${repo}</string>
     <key>DSH_PHONE_LINK_WEB_HOST</key><string>${web_host}</string>
     <key>DSH_PHONE_LINK_MODE</key><string>${mode}</string>
     <key>DSH_PHONE_LINK_GATEWAY</key><string>${gateway}</string>

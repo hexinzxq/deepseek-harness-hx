@@ -11,7 +11,8 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo="$(dirname "$here")"
+# install-agent.sh copies this script out of the checkout and passes the repo explicitly.
+repo="${DSH_PHONE_LINK_REPO:-$(dirname "$here")}"
 state="${HOME}/.dsh-phone-link"
 mkdir -p "$state"
 
