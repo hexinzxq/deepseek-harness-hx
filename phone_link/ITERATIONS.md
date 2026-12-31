@@ -272,3 +272,16 @@
 - 缺陷：`install-agent.sh --status` 只探测 3080 的 `/pair`；`e658c15a` 把网关改成默认关之后，健康的 agent 也只会打印 `gateway /pair -> 000` / `gateway off or not answering`，真正起作用的 dsh web 3099 配对页没人查。
 - 改：`--status` 从 plist 的 `DSH_PHONE_LINK_WEB_HOST` 取 host（`lan` → `en0` 地址），curl `${host}:${WEB_PORT:-3099}/?login=qr` 打 HTTP code；网关那行保留并注明默认关。README 命令行注释同步。
 - 验证：`bash phone_link/install-agent.sh --status` → `dsh web (192.168.31.160:3099) /?login=qr -> 200`、`gateway off or not answering (/pair -> 000)`。
+
+## 2026-12-31 收口
+
+- 当天 3 个提交：`5768e80a` 常驻 agent 从 `~/.dsh-phone-link/agent/` 的拷贝跑、`DSH_PHONE_LINK_REPO` 传仓库路径（切分支后不再每 15 秒报 `No such file or directory`）；`01de5f90` 当天午间记录；`9270cdbe` `--status` 改查 dsh web 3099 的 `/?login=qr`，不再只探默认关着的网关。
+- 验证：重装后 `node` 监听 `192.168.31.160:3099`；切回 `desktop_dev` 20 秒后仍 LISTEN，`agent.err` 0 字节；`--status` 输出 `dsh web (192.168.31.160:3099) /?login=qr -> 200`；pre-push typecheck 5 gates 过（一次瞬时失败后单跑通过）。
+- 工作区干净；`desktop_dev` 与 `origin` 齐平，停在 `00a32f4f`（12-30 收口）。CI 无法确认（fork Actions 关着）。
+- 手机配对仍未批（remote_config 12-17）。
+
+## 明天第一件事
+
+1. 看有没有手机配对申请被批（若批了跑 `pair-check` 看 `completed`）。
+2. 没批就回 `desktop_dev`：真机点一次 设置 → 互动 → 唤起键「录制」按 ⌘Q，验 `3fc87145`；或者找下一个小口子。
+3. 顺手看一眼 `~/.dsh-phone-link/agent.err` 是否还是 0 字节（确认 agent 拷贝跑稳了）。
