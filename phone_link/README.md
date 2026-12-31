@@ -117,7 +117,7 @@ Wi-Fi 下的真机试）。要多绑或少绑，改 `run.sh` 里的 `hosts` 数�
 
 ```sh
 phone_link/install-agent.sh             # 装 LaunchAgent 并立刻启动
-phone_link/install-agent.sh --status    # 看是否在跑、/pair 是否应答
+phone_link/install-agent.sh --status    # 看是否在跑、dsh web 配对页是否应答（网关默认关）
 phone_link/install-agent.sh --uninstall # 卸掉
 ```
 

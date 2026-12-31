@@ -72,7 +72,18 @@ case "${1:-install}" in
   --status)
     launchctl print "gui/${uid}/${label}" 2>/dev/null | sed -n '1,12p' || echo "not loaded"
     echo "---"
-    curl -s -o /dev/null -w "gateway /pair -> %{http_code}\n" http://127.0.0.1:3080/pair || echo "gateway off or not answering"
+    # The gateway is off by default, so probing only it answered "not answering" on a healthy agent.
+    web_host=""
+    [ -f "$plist" ] && web_host="$(plutil -extract EnvironmentVariables.DSH_PHONE_LINK_WEB_HOST raw "$plist" 2>/dev/null || true)"
+    case "$web_host" in
+      ""|127.0.0.1) web_host="127.0.0.1" ;;
+      lan) web_host="$(ipconfig getifaddr en0 2>/dev/null || echo 127.0.0.1)" ;;
+    esac
+    web_port="${WEB_PORT:-3099}"
+    code="$(curl -s -o /dev/null -m 6 -w '%{http_code}' "http://${web_host}:${web_port}/?login=qr" 2>/dev/null || true)"
+    echo "dsh web (${web_host}:${web_port}) /?login=qr -> ${code:-000}"
+    gw="$(curl -s -o /dev/null -m 6 -w '%{http_code}' http://127.0.0.1:3080/pair 2>/dev/null || true)"
+    if [ "$gw" = 200 ]; then echo "gateway /pair -> 200"; else echo "gateway off or not answering (/pair -> ${gw:-000})"; fi
     ;;
   install)
     load_agent
