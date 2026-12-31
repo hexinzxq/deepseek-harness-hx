@@ -260,3 +260,9 @@
 - 危险动作的手机确认（写文件、跑命令、发消息）——这一层要在 Host 侧做，不是网关能拦的。
 - 打包：`pnpm run package:desktop:mac:arm64` → 产物进 `release/`，打 tag。
 - 本项目告一段落时，恢复暂停的 6 个 `skillforge` / `dsh-daily-lab` 定时任务。
+
+## 2026-12-31 午间 切回 desktop_dev 后 phone_link 常驻 agent 每 15 秒报错
+
+- 缺陷：`local.phone-link` 的 plist 直接指向 `<checkout>/phone_link/run.sh`；日常在 `desktop_dev` 上时 `phone_link/` 不在工作树里，launchd 就每 15 秒重试并往 `agent.err` 写一行 `No such file or directory`（29,547 行 / 3.9MB），`dsh web` 3099 早就没了。
+- 改：`install-agent.sh` 把 `run.sh` 与 `gateway.mjs` 复制到 `~/.dsh-phone-link/agent/`，plist 指这份拷贝，仓库路径用新环境变量 `DSH_PHONE_LINK_REPO` 传进去；`run.sh` 的 `repo` 改成 `${DSH_PHONE_LINK_REPO:-$(dirname "$here")}`。README「开机常驻」补一句。
+- 验证：`DSH_PHONE_LINK_WEB_HOST=lan … install-agent.sh` 重装 → `node` 重新监听 `192.168.31.160:3099`，`agent.log` 出现新的 phone/owner URL；`git checkout desktop_dev` 后 20 秒仍 LISTEN，`agent.err` 清空后保持 0 字节（之前每 15 秒长一行）。提交 `5768e80a` 推上 `phone_link`。
