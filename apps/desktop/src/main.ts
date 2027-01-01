@@ -1688,12 +1688,6 @@ async function main(): Promise<void> {
     return change
   })
 
-  ipcMain.handle(DESKTOP_IPC.globalShortcutRecording, (event, active: unknown): void => {
-    assertProductSender(event)
-    if (typeof active !== 'boolean') throw new TypeError('global shortcut recording state must be a boolean')
-    event.sender.setIgnoreMenuShortcuts(active)
-  })
-
   ipcMain.handle(DESKTOP_IPC.loginItemGet, (event): boolean => {
     assertProductSender(event)
     return readLoginItem(app)

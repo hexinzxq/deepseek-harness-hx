@@ -69,7 +69,9 @@ function createProductApi(): DshDesktopProductApi {
     globalShortcut: {
       get: () => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutGet) as Promise<string | null>,
       set: accelerator => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutSet, accelerator) as Promise<DesktopGlobalShortcutChange>,
-      recording: active => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutRecording, active) as Promise<void>,
+      // Shares the shortcut editor's recording switch: the desktop keyboard handler
+      // re-derives ignoreMenuShortcuts on every key and would otherwise clear a flag set here.
+      recording: active => ipcRenderer.invoke(DESKTOP_IPC.shortcutsRecording, active) as Promise<void>,
       subscribe(listener) {
         const handle = (_event: Electron.IpcRendererEvent, accelerator: string | null): void => { listener(accelerator) }
         ipcRenderer.on(DESKTOP_IPC.globalShortcutChanged, handle)

@@ -1222,16 +1222,6 @@ describe('desktop main startup', () => {
     expect(document.globalShortcut).toBe('')
   })
 
-  it('ignores native menu accelerators only while the summon key is being recorded', async () => {
-    await readyForUpdate()
-    const sender = harness.windows[0]!.webContents
-    invoke(DESKTOP_IPC.globalShortcutRecording, 'app', true)
-    expect(sender.setIgnoreMenuShortcuts).toHaveBeenLastCalledWith(true)
-    invoke(DESKTOP_IPC.globalShortcutRecording, 'app', false)
-    expect(sender.setIgnoreMenuShortcuts).toHaveBeenLastCalledWith(false)
-    expect(() => invoke(DESKTOP_IPC.globalShortcutRecording, 'app', 'yes')).toThrow(TypeError)
-  })
-
   it('accepts product IPC only from the current application top frame in the owned main window', async () => {
     await readyForUpdate()
     const sender = harness.windows[0]!.webContents

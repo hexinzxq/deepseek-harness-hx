@@ -334,3 +334,9 @@
 1. 真机点一次 设置 → 互动 → 唤起键「录制」，按 ⌘Q / ⌘W，确认被录成快捷键而不是退出/关窗（`3fc87145` 的修复，目前只有单测 + typecheck 验过）。
 2. 若用户批了手机配对，跑 `pair-check` 看 `completed`；没批就回 `desktop_dev` 找下一个小口子。
 3. 真机验「登录时启动」的静默启动（等用户注销/重启时再试）。
+
+## 2027-01-01 午间：录唤起键时菜单加速键仍会抢键——昨天的开关会被键盘处理器清掉
+
+- 缺陷：`3fc87145` 给唤起键行加了 `globalShortcutRecording` 通道，直接 `event.sender.setIgnoreMenuShortcuts(active)`；可 `apps/desktop/src/keyboard.ts` 的 `before-input-event` 每次按键都会按它自己的 `recording` 重新 `setIgnoreMenuShortcuts(recording || match || menuMatch)`。用户按下 ⌘ 这一下就把标志清回 false，再按 Q 菜单照样退出。
+- 改：唤起键行不再自带通道，`preload-app.ts` 的 `recording` 改为 invoke 已有的 `DESKTOP_IPC.shortcutsRecording`（快捷键编辑器用的那个开关），删掉新增的 `globalShortcutRecording` IPC（ipc.ts / main.ts）和对应的 main-startup 用例。`keyboard.spec` 里已有「recording 期间按任意键仍 ignore menu」的断言覆盖这条路径。
+- 验证：`keyboard.spec` 41 passed、`summon-key-row.client.spec.tsx` + `main-startup.spec.ts` 198 passed。

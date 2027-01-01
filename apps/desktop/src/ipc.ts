@@ -40,7 +40,6 @@ export const DESKTOP_IPC = {
   globalShortcutGet: 'dsh-desktop:global-shortcut-get',
   globalShortcutSet: 'dsh-desktop:global-shortcut-set',
   globalShortcutChanged: 'dsh-desktop:global-shortcut-changed',
-  globalShortcutRecording: 'dsh-desktop:global-shortcut-recording',
   loginItemGet: 'dsh-desktop:login-item-get',
   loginItemSet: 'dsh-desktop:login-item-set',
   updatesChannelSet: 'dsh-desktop:updates-channel-set',
