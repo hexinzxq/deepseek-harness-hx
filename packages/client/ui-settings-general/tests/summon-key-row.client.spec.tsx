@@ -18,7 +18,8 @@ function shortcutButton(): HTMLElement {
 
 async function startRecording(): Promise<void> {
   await screen.findByRole('group')
-  act(() => { shortcutButton().click() })
+  // The row listens only after the shell acknowledged the switch.
+  await act(async () => { shortcutButton().click() })
   expect(shortcutButton().textContent).toBe(en['desktop.summon.recording'])
 }
 
@@ -98,9 +99,31 @@ describe('SummonKeyRow native menu shortcuts', () => {
     render(<SummonKeyRow t={t} recording={report} get={async () => null} set={async () => ({ kind: 'applied', accelerator: null })} subscribe={subscribe} />)
     await screen.findByRole('group')
     expect(report).not.toHaveBeenCalled()
-    act(() => { shortcutButton().click() })
+    await act(async () => { shortcutButton().click() })
     await waitFor(() => { expect(report).toHaveBeenCalledWith(true) })
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     await waitFor(() => { expect(report).toHaveBeenLastCalledWith(false) })
+  })
+
+  it('does not take a key until the shell has switched the menu off', async () => {
+    const set = vi.fn(async () => ({ kind: 'applied' as const, accelerator: 'Control+K' }))
+    let release: () => void = () => {}
+    const report = vi.fn(() => new Promise<void>((resolve) => { release = resolve }))
+    render(<SummonKeyRow t={t} recording={report} get={async () => null} set={set} subscribe={subscribe} />)
+    await screen.findByRole('group')
+    act(() => { shortcutButton().click() })
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true })) })
+    expect(set).not.toHaveBeenCalled()
+    expect(shortcutButton().textContent).toBe(en['desktop.summon.recording'])
+    await act(async () => { release() })
+    await waitFor(() => { expect(report).toHaveBeenCalledWith(true) })
+  })
+
+  it('stops recording when the shell cannot switch the menu off', async () => {
+    const report = vi.fn(async () => { throw new Error('gone') })
+    render(<SummonKeyRow t={t} recording={report} get={async () => null} set={async () => ({ kind: 'applied', accelerator: null })} subscribe={subscribe} />)
+    await screen.findByRole('group')
+    act(() => { shortcutButton().click() })
+    await waitFor(() => { expect(shortcutButton().textContent).toBe(en['desktop.summon.unset']) })
   })
 })

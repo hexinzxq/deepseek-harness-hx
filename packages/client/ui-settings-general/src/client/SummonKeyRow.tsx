@@ -56,6 +56,7 @@ function keyName(event: KeyboardEvent): string | undefined {
 export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, t }: PropsLocale<'settings'> & InjectFace<SummonKeyRowInjected>) {
   const [accelerator, setAccelerator] = useState<string | null | undefined>(undefined)
   const [recording, setRecording] = useState(false)
+  const [nativeReady, setNativeReady] = useState(false)
   const [failure, setFailure] = useState<SummonKeyFailure | null>(null)
   const rowRef = useRef<HTMLDivElement>(null)
 
@@ -68,8 +69,20 @@ export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, 
 
   useEffect(() => {
     if (!recording) return
+    let disposed = false
     // Without this a press like Command+Q quits the app before the page can record it.
-    void reportRecording(true)
+    // Listen only once the shell has switched that off: a key pressed during the round
+    // trip would otherwise be handled by the menu while the row still shows it is recording.
+    void reportRecording(true).then(() => { if (!disposed) setNativeReady(true) }, () => { if (!disposed) setRecording(false) })
+    return () => {
+      disposed = true
+      setNativeReady(false)
+      void reportRecording(false)
+    }
+  }, [recording, reportRecording])
+
+  useEffect(() => {
+    if (!recording || !nativeReady) return
     const onOutside = (event: MouseEvent): void => {
       if (rowRef.current !== null && event.target instanceof Node && rowRef.current.contains(event.target)) return
       setRecording(false)
@@ -93,12 +106,11 @@ export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, 
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', onBlur)
     return () => {
-      void reportRecording(false)
       window.removeEventListener('mousedown', onOutside, true)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', onBlur)
     }
-  }, [recording, reportRecording, set])
+  }, [recording, nativeReady, set])
 
   if (accelerator === undefined) return null
   return <div ref={rowRef} className={css.row} role="group" aria-label={t('desktop.summon.title')}>

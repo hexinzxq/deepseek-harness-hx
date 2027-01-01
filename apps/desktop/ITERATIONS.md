@@ -340,3 +340,9 @@
 - 缺陷：`3fc87145` 给唤起键行加了 `globalShortcutRecording` 通道，直接 `event.sender.setIgnoreMenuShortcuts(active)`；可 `apps/desktop/src/keyboard.ts` 的 `before-input-event` 每次按键都会按它自己的 `recording` 重新 `setIgnoreMenuShortcuts(recording || match || menuMatch)`。用户按下 ⌘ 这一下就把标志清回 false，再按 Q 菜单照样退出。
 - 改：唤起键行不再自带通道，`preload-app.ts` 的 `recording` 改为 invoke 已有的 `DESKTOP_IPC.shortcutsRecording`（快捷键编辑器用的那个开关），删掉新增的 `globalShortcutRecording` IPC（ipc.ts / main.ts）和对应的 main-startup 用例。`keyboard.spec` 里已有「recording 期间按任意键仍 ignore menu」的断言覆盖这条路径。
 - 验证：`keyboard.spec` 41 passed、`summon-key-row.client.spec.tsx` + `main-startup.spec.ts` 198 passed。
+
+## 2027-01-01 傍晚：点了录制就监听——开关还没回来，手快的 ⌘Q 仍会被菜单吃掉
+
+- 缺陷：`SummonKeyRow` 的录制 effect 里 `void reportRecording(true)` 不等它回来就挂上 keydown 监听；IPC 往返之间按下的 ⌘Q 还赶得上菜单加速键。快捷键编辑器 (`packages/client/ui-shortcuts/src/client/Editor.tsx:81`) 是 `recording(true).then(() => setNativeReady(true))`，等开关确认后才收键。
+- 改：唤起键行也加 `nativeReady`：effect A 等 `reportRecording(true)` 的 promise 兑现再置 true，拒绝则停掉录制；监听 effect 只在 `recording && nativeReady` 时挂；清理时把 nativeReady 归 false。测试的 `startRecording` 改成 `await act(async () => click())`，新增「开关确认前按下的键不写入」和「开关拒绝时就停止录制」两条。
+- 验证：`summon-key-row.client.spec.tsx` 8 passed；`ui-settings-general/tests` 15 files / 141 passed。
