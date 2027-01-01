@@ -346,3 +346,16 @@
 - 缺陷：`SummonKeyRow` 的录制 effect 里 `void reportRecording(true)` 不等它回来就挂上 keydown 监听；IPC 往返之间按下的 ⌘Q 还赶得上菜单加速键。快捷键编辑器 (`packages/client/ui-shortcuts/src/client/Editor.tsx:81`) 是 `recording(true).then(() => setNativeReady(true))`，等开关确认后才收键。
 - 改：唤起键行也加 `nativeReady`：effect A 等 `reportRecording(true)` 的 promise 兑现再置 true，拒绝则停掉录制；监听 effect 只在 `recording && nativeReady` 时挂；清理时把 nativeReady 归 false。测试的 `startRecording` 改成 `await act(async () => click())`，新增「开关确认前按下的键不写入」和「开关拒绝时就停止录制」两条。
 - 验证：`summon-key-row.client.spec.tsx` 8 passed；`ui-settings-general/tests` 15 files / 141 passed。
+
+## 2027-01-01 收口
+
+- 当天 4 个提交：`93bab86b` 唤起键录制改用快捷键编辑器同一个 `shortcutsRecording` 开关（原来自己那条 IPC 会被 keyboard.ts 的 before-input-event 清掉）；`d80f5b87` 等开关确认后才挂 keydown 监听，开关失败就停录。
+- 验证：`keyboard.spec` 41 passed；`ui-settings-general/tests` 141 passed；`main-startup.spec` 通过；pre-push typecheck 5 gates 过。
+- 工作区干净、`origin/desktop_dev` 齐平（`d80f5b87`）。CI 无法确认（fork Actions 关着）。
+- 手机配对仍未批（`~/.dsh/storages/remote_config` 只有 12-17 快照）。
+
+## 明天第一件事
+
+1. 真机点一次 设置 → 互动 → 唤起键「录制」，按 ⌘Q / ⌘W 确认被录成组合键而不是退出/关窗（今天两条修复只有单测验过，还没真机按过）。
+2. 没批手机配对就别再碰 phone_link；回 `desktop_dev` 找下一个小口子（可以看唤起键冲突时设置页显示的是行内失败文案还是只有通知）。
+3. 真机验「登录时启动」的静默启动（等用户注销/重启时再试）。
