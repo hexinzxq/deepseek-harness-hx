@@ -371,3 +371,15 @@
 - 缺陷：启动时 `applySummonKey(initial)` 失败（taken / invalid）只弹一条通知 + console.error，`storedSummonKey` 仍设成那个配置值，`globalShortcutGet` 只回一个字符串。设置页于是把已被占的组合键照常显示成开着的（旁边还有关闭按钮），错过通知的人只当它坏了。
 - 改：`DesktopGlobalShortcutBridge.get()` 返回 `DesktopGlobalShortcutState { accelerator: string | null, available: boolean }`（`packages/client/ui-settings-general/src/types.ts`，`apps/desktop/src/ipc.ts` re-export、preload 同步）；main 的 `globalShortcutGet` 用 `available: storedSummonKey === null || summonKey !== null`（存的和真正注册的不一致 = 启动被拒）；`SummonKeyRow` 见 `available` 为 false 就在描述下面显示行内 alert `desktop.summon.unavailable`（8 个 locale 各加一条），subscribe 收到变更（重新录/关闭）时清掉。测试 `get` stub 改成对象并加 `warns when the stored combination was taken at startup…`。
 - 验证：`summon-key-row.client.spec.tsx` 10 passed；`ui-settings-general/tests` 15 files / 143 passed；`main-startup.spec.ts` 192 passed；`npx tsx scripts/build.ts --scope typecheck` 5 gates 过。
+
+## 2027-01-02 收口
+
+- 当天 2 个提交：`de9d2482` 唤起键录制认得标点键（Ctrl+, 之类）、`162680d5` 启动时唤起键被占要在设置页行内提示（`globalShortcut.get()` 带 `available`）。
+- 验证：typecheck 5 gates；`ui-settings-general/tests` 143、`main-startup.spec` 192、`summon-key-row` 10 passed；dev app 里 CDP 实测 Ctrl+, 录制 → 注册 → 恢复默认。
+- 工作区干净、`origin/desktop_dev` 齐平（`162680d5`）。CI 无法确认（fork Actions 关着）。
+- 手机配对仍未批。
+
+## 明天第一件事
+
+1. 真机在设置 → 通用设置 → 交互与快捷键 点「录制」后实体按 ⌘Q，确认是录成组合键而不是退出（午间只用 CDP 合成过 keydown）。
+2. 再录一个被别处占用的组合，看行内失败文案与重新打开设置页后的 `available` 警告是否一致。
