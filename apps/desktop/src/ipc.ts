@@ -3,7 +3,7 @@ import type { DesktopFileActions } from '@deepseek-ai/dsh-client-ui-file-actions
 
 export type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopChannelBridge, DesktopChannelState, DesktopGlobalShortcutBridge, DesktopLoginItemBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
-export type { DesktopGlobalShortcutChange, DesktopGlobalShortcutBridge, DesktopLoginItemBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
+export type { DesktopGlobalShortcutChange, DesktopGlobalShortcutBridge, DesktopGlobalShortcutState, DesktopLoginItemBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'

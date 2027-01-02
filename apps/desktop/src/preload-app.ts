@@ -4,7 +4,7 @@ import type { FileSaveResult } from '@deepseek-ai/dsh-client-ui-file-actions/typ
 import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopShortcutInput, ShortcutConfigSnapshot, ShortcutSaveResult } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { DESKTOP_IPC, SCHEME, type DshDesktopProductApi, type DesktopGlobalShortcutChange, type DesktopUpdatePresentation } from './ipc.ts'
+import { DESKTOP_IPC, SCHEME, type DshDesktopProductApi, type DesktopGlobalShortcutChange, type DesktopGlobalShortcutState, type DesktopUpdatePresentation } from './ipc.ts'
 import { PLATFORM_IPC } from './platform-ipc.ts'
 import { markDocumentPlatform, syncWindowFullscreen } from './preload-platform.ts'
 import { syncNativeTheme } from './preload-theme.ts'
@@ -67,7 +67,7 @@ function createProductApi(): DshDesktopProductApi {
       },
     },
     globalShortcut: {
-      get: () => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutGet) as Promise<string | null>,
+      get: () => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutGet) as Promise<DesktopGlobalShortcutState>,
       set: accelerator => ipcRenderer.invoke(DESKTOP_IPC.globalShortcutSet, accelerator) as Promise<DesktopGlobalShortcutChange>,
       // Shares the shortcut editor's recording switch: the desktop keyboard handler
       // re-derives ignoreMenuShortcuts on every key and would otherwise clear a flag set here.

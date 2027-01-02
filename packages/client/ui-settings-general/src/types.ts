@@ -89,10 +89,18 @@ export interface DesktopLoginItemBridge {
   set(enabled: boolean): Promise<void>
 }
 
+/** What the window knows about the summon key: the stored choice and whether it is live. */
+export interface DesktopGlobalShortcutState {
+  /** The accelerator the settings page shows, or null when the summon key is off. */
+  readonly accelerator: string | null
+  /** False when the stored accelerator is not the one registered in this process (taken at startup). */
+  readonly available: boolean
+}
+
 /** Shell-owned system-wide summon keystroke; registration stays in Electron. */
 export interface DesktopGlobalShortcutBridge {
-  /** @returns the active accelerator, or null when no summon key is registered. */
-  get(): Promise<string | null>
+  /** @returns the stored accelerator and whether this process actually registered it. */
+  get(): Promise<DesktopGlobalShortcutState>
   /**
    * @param accelerator - Electron accelerator, or null/empty to turn the summon key off.
    * @returns Whether the registration took effect.

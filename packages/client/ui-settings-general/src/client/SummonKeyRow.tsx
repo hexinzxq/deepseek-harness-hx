@@ -6,7 +6,7 @@ import css from './SummonKeyRow.module.css'
 
 /** Framework-bound shell access; registration itself stays in Electron. */
 export interface SummonKeyRowInjected {
-  get(): Promise<string | null>
+  get(): Promise<{ readonly accelerator: string | null; readonly available: boolean }>
   set(accelerator: string | null): Promise<DesktopGlobalShortcutChange>
   subscribe(listener: (accelerator: string | null) => void): () => void
   recording(active: boolean): Promise<void>
@@ -61,6 +61,7 @@ const PUNCTUATION_KEYS: Record<string, string> = {
  */
 export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, t }: PropsLocale<'settings'> & InjectFace<SummonKeyRowInjected>) {
   const [accelerator, setAccelerator] = useState<string | null | undefined>(undefined)
+  const [unavailable, setUnavailable] = useState(false)
   const [recording, setRecording] = useState(false)
   const [nativeReady, setNativeReady] = useState(false)
   const [failure, setFailure] = useState<SummonKeyFailure | null>(null)
@@ -68,8 +69,12 @@ export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, 
 
   useEffect(() => {
     let live = true
-    void get().then((value) => { if (live) setAccelerator(value) }, () => { if (live) setAccelerator(null) })
-    const off = subscribe((value) => { setAccelerator(value) })
+    void get().then((value) => {
+      if (!live) return
+      setAccelerator(value.accelerator)
+      setUnavailable(!value.available)
+    }, () => { if (live) setAccelerator(null) })
+    const off = subscribe((value) => { setUnavailable(false); setAccelerator(value) })
     return () => { live = false; off() }
   }, [get, subscribe])
 
@@ -124,6 +129,7 @@ export function SummonKeyRow({ get, set, subscribe, recording: reportRecording, 
       <div className={css.title}>{t('desktop.summon.title')}</div>
       <div className={css.description}>{t('desktop.summon.description')}</div>
       {failure !== null && <div className={css.error} role="alert">{t(FAILURE_COPY[failure])}</div>}
+      {failure === null && unavailable && <div className={css.error} role="alert">{t('desktop.summon.unavailable')}</div>}
     </div>
     <div className={css.controls}>
       {accelerator !== null && <button type="button" className={css.clear}

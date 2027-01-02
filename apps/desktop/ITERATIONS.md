@@ -365,3 +365,9 @@
 - 缺陷：`SummonKeyRow` 的 `keyName` 只认字母、数字、F 键、方向键和 Tab/Enter/Escape 那几个名字；按 Ctrl+, 时 `event.key` 是 `,`、`event.code` 是 `Comma`，落不到任何分支 → undefined，录制中按了没反应也没提示。
 - 改：加 `PUNCTUATION_KEYS`，按 `event.code` 把 11 个标点映射成 Electron 加速键名（Backquote / Minus / Equal / BracketLeft / BracketRight / Backslash / Semicolon / Quote / Comma / Period / Slash）；spec 加 `records a punctuation key by its physical code`。
 - 验证：`summon-key-row.client.spec.tsx` 9 passed；`build:artifacts` 后起 dev app，CDP 在 设置 → 通用设置 → 交互与快捷键 里点「录制」→ 合成 keydown Ctrl+, → 按钮显示 `Control+,`、日志 `global shortcut Control+, registered`；随后 `dshDesktop.globalShortcut.set('Alt+Command+Space')` 恢复默认；`dev-desktop.sh --stop` 停掉。此前也顺手用同样方式录过一次 Command+Space（日志 `global shortcut Command+Space registered`），随后已恢复默认——说明录制→注册→回显整条链路在真 app 里是通的。
+
+## 2027-01-02 傍晚：唤起键启动时就被占——设置页只显示「开着」，看不出没生效
+
+- 缺陷：启动时 `applySummonKey(initial)` 失败（taken / invalid）只弹一条通知 + console.error，`storedSummonKey` 仍设成那个配置值，`globalShortcutGet` 只回一个字符串。设置页于是把已被占的组合键照常显示成开着的（旁边还有关闭按钮），错过通知的人只当它坏了。
+- 改：`DesktopGlobalShortcutBridge.get()` 返回 `DesktopGlobalShortcutState { accelerator: string | null, available: boolean }`（`packages/client/ui-settings-general/src/types.ts`，`apps/desktop/src/ipc.ts` re-export、preload 同步）；main 的 `globalShortcutGet` 用 `available: storedSummonKey === null || summonKey !== null`（存的和真正注册的不一致 = 启动被拒）；`SummonKeyRow` 见 `available` 为 false 就在描述下面显示行内 alert `desktop.summon.unavailable`（8 个 locale 各加一条），subscribe 收到变更（重新录/关闭）时清掉。测试 `get` stub 改成对象并加 `warns when the stored combination was taken at startup…`。
+- 验证：`summon-key-row.client.spec.tsx` 10 passed；`ui-settings-general/tests` 15 files / 143 passed；`main-startup.spec.ts` 192 passed；`npx tsx scripts/build.ts --scope typecheck` 5 gates 过。

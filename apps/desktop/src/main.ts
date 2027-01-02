@@ -40,7 +40,7 @@ import { installDesktopFileDrag } from './file-drag.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
 import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
-import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopGlobalShortcutChange, type DesktopUpdateState } from './ipc.ts'
+import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopGlobalShortcutChange, type DesktopGlobalShortcutState, type DesktopUpdateState } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import type { DesktopMessages } from './locale.ts'
@@ -1665,9 +1665,10 @@ async function main(): Promise<void> {
       body: formatDesktopMessage(locale.messages.summonKeyTakenBody, { shortcut: initialSummonKey ?? '' }) }).show()
   }
   app.on('will-quit', () => { releaseGlobalShortcut() })
-  ipcMain.handle(DESKTOP_IPC.globalShortcutGet, (event): string | null => {
+  ipcMain.handle(DESKTOP_IPC.globalShortcutGet, (event): DesktopGlobalShortcutState => {
     assertProductSender(event)
-    return storedSummonKey
+    // A key refused at startup stays stored so the row can offer to change it, but it is not live.
+    return { accelerator: storedSummonKey, available: storedSummonKey === null || summonKey !== null }
   })
   ipcMain.handle(DESKTOP_IPC.globalShortcutSet, async (event, accelerator: unknown): Promise<DesktopGlobalShortcutChange> => {
     assertProductSender(event)
