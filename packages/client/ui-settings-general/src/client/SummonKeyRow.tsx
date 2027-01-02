@@ -45,7 +45,13 @@ function keyName(event: KeyboardEvent): string | undefined {
   if (['Tab', 'Enter', 'Backspace', 'Delete', 'Escape', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) return event.key
   if (event.code.startsWith('Key')) return event.code.slice(3)
   if (event.code.startsWith('Digit')) return event.code.slice(5)
-  return undefined
+  return PUNCTUATION_KEYS[event.code]
+}
+
+/** Accelerator key names for the punctuation row, which keyName used to drop. */
+const PUNCTUATION_KEYS: Record<string, string> = {
+  Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\',
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
 }
 
 /**

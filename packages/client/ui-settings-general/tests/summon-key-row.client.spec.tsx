@@ -35,6 +35,16 @@ describe('SummonKeyRow', () => {
     expect(shortcutButton().textContent).toBe(en['desktop.summon.unset'])
   })
 
+  it('records a punctuation key by its physical code', async () => {
+    const set = vi.fn(async () => ({ kind: 'applied' as const, accelerator: 'Control+,' }))
+    render(<SummonKeyRow t={t} recording={reportRecording} get={async () => null} set={set} subscribe={subscribe} />)
+    await startRecording()
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', code: 'Comma', ctrlKey: true, bubbles: true }))
+    })
+    expect(set).toHaveBeenCalledWith('Control+,')
+  })
+
   it('cancels on Escape without letting the key reach the page', async () => {
     const set = vi.fn(async () => ({ kind: 'applied' as const, accelerator: null }))
     const page = vi.fn()

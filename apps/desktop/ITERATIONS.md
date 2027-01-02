@@ -359,3 +359,9 @@
 1. 真机点一次 设置 → 互动 → 唤起键「录制」，按 ⌘Q / ⌘W 确认被录成组合键而不是退出/关窗（今天两条修复只有单测验过，还没真机按过）。
 2. 没批手机配对就别再碰 phone_link；回 `desktop_dev` 找下一个小口子（可以看唤起键冲突时设置页显示的是行内失败文案还是只有通知）。
 3. 真机验「登录时启动」的静默启动（等用户注销/重启时再试）。
+
+## 2027-01-02 午间：唤起键录不了带标点的组合（Ctrl+, 之类）
+
+- 缺陷：`SummonKeyRow` 的 `keyName` 只认字母、数字、F 键、方向键和 Tab/Enter/Escape 那几个名字；按 Ctrl+, 时 `event.key` 是 `,`、`event.code` 是 `Comma`，落不到任何分支 → undefined，录制中按了没反应也没提示。
+- 改：加 `PUNCTUATION_KEYS`，按 `event.code` 把 11 个标点映射成 Electron 加速键名（Backquote / Minus / Equal / BracketLeft / BracketRight / Backslash / Semicolon / Quote / Comma / Period / Slash）；spec 加 `records a punctuation key by its physical code`。
+- 验证：`summon-key-row.client.spec.tsx` 9 passed；`build:artifacts` 后起 dev app，CDP 在 设置 → 通用设置 → 交互与快捷键 里点「录制」→ 合成 keydown Ctrl+, → 按钮显示 `Control+,`、日志 `global shortcut Control+, registered`；随后 `dshDesktop.globalShortcut.set('Alt+Command+Space')` 恢复默认；`dev-desktop.sh --stop` 停掉。此前也顺手用同样方式录过一次 Command+Space（日志 `global shortcut Command+Space registered`），随后已恢复默认——说明录制→注册→回显整条链路在真 app 里是通的。
